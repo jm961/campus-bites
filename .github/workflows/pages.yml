@@ -15,6 +15,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pages: read
@@ -30,10 +31,10 @@ jobs:
         run: npm ci
       - name: Run unit tests
         run: npm test
-      - name: Install Chromium for browser tests
-        run: npx playwright install --with-deps chromium
       - name: Build and test website
         run: npm run test:e2e
+        env:
+          CAMPUS_BITES_BROWSER_CHANNEL: chrome
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload website

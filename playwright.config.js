@@ -6,6 +6,7 @@ export default defineConfig({
   testDir: './tests/e2e',
   use: {
     baseURL,
+    channel: process.env.CAMPUS_BITES_BROWSER_CHANNEL,
     trace: 'retain-on-failure',
   },
   projects: [
