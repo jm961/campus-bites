@@ -1,25 +1,43 @@
 # Campus Bites
 
-Campus Bites is a React ordering demo for a fictional campus café. Browse the menu, build a pickup order, and see it move from received to preparing to ready. The cart and latest order are saved in the current browser.
+Campus Bites is a pickup ordering application for a fictional campus café. Customers can sign up, browse the live menu, place an order, and view their own receipts. Staff can manage menu items and advance pickup orders from received to preparing to ready.
 
-[Open Campus Bites](https://jm961.github.io/campus-bites/) · [Phase 1 report](docs/CSCI426-Phase-1-Report.pdf)
+[Source repository](https://github.com/jm961/campus-bites) · [Phase 1 report](docs/CSCI426-Phase-1-Report.pdf) · [Phase 2 report](docs/CSCI426-Phase-2-Report.pdf)
 
 ## Run locally
 
-Use Node.js 22.12 or later and npm.
+Use Node.js 22.12 or later, npm, and a PostgreSQL database. The project is tested with PostgreSQL 18. To start a local database with Docker, run:
 
 ```sh
+docker run -d --name campus-bites-db \
+  -p 127.0.0.1:5432:5432 \
+  -e POSTGRES_USER=campus_bites -e POSTGRES_PASSWORD=campus_bites_local \
+  -e POSTGRES_DB=campus_bites \
+  -v campus-bites-postgres:/var/lib/postgresql \
+  postgres:18-alpine
 npm ci
+cp .env.example .env
+npm run db:migrate
+npm run dev:api
+```
+
+Start Vite in another terminal:
+
+```sh
 npm run dev
 ```
 
-Open the address printed by Vite. To try the full workflow, open **Order now**, filter the menu, add a dish, adjust its quantity, and place a demo order. The tracker moves to **Preparing** after 20 seconds and **Ready** after 50 seconds. Refresh to see the same order and its current status.
+Open `http://localhost:5173`. The frontend and API should both use `localhost` during development so the browser treats the cookie requests as same-site. If PostgreSQL already uses port 5432, choose another local port and update `DATABASE_URL` in `.env`.
+
+For a staff account, set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the ignored `.env` file and run `npm run admin:create`. Use a unique password of at least 12 characters and remove these three setup variables once the account exists. Customer accounts use **Create an account** in the app.
+
+To demonstrate the workflow, place a pickup order as a customer, then open **Staff** from a separate browser session. Update the order to **Preparing** and then **Ready**. The customer can see those changes in **My orders** and open the same receipt after a reload.
 
 ## Screenshots
 
-| Desktop home | Mobile order tracking |
-| --- | --- |
-| ![Campus Bites homepage on desktop](docs/screenshots/home.png) | ![Pickup order tracking and receipt on mobile](docs/screenshots/order-mobile.png) |
+| Customer checkout | Staff workspace | Mobile receipt |
+| --- | --- | --- |
+| ![Signed-in customer checkout](docs/screenshots/phase2-checkout.png) | ![Staff menu and pickup queue](docs/screenshots/phase2-staff.png) | ![Mobile order tracking and itemized receipt](docs/screenshots/phase2-my-orders-mobile.png) |
 
 ## Pages
 
@@ -27,36 +45,44 @@ Open the address printed by Vite. To try the full workflow, open **Order now**, 
 | --- | --- |
 | Home | Preview the café menu and find the ordering page |
 | About | Read about the campus pickup concept |
-| Features | See how to build, place, and track a demo order |
-| Contact | Find the demo café pickup location and hours |
-| Order | Filter dishes, change the cart, place a demo order, and view its status and receipt |
+| Features | See how to build, place, and track a pickup order |
+| Contact | Find the sample café pickup location and hours |
+| Order | Filter dishes, change the cart, and place a pickup order |
+| Sign in and signup | Access an account or create a customer account |
+| My orders | View recent orders, track pickups, and open receipts |
+| Staff | Create, edit, and delete menu items and update pickup statuses |
 
 ## How it works
 
-- **React and React Router** render the five pages. Hash-based routes work under a static site subpath.
-- **The menu catalog** defines prices in integer cents and supplies both the home preview and the order page.
-- **Shared order rules** compute cart totals and save the placed order as a snapshot. Tracking derives its status from the placement time.
-- **Browser storage** restores a validated cart and receipt. If storage is unavailable, ordering still works in memory while the Order page is open.
+- **React and React Router** render the frontend. Hash routes work under a static site subpath.
+- **Node.js and Express** serve the catalog, account, and order endpoints. The API validates input, checks the origin of writes, and enforces staff permissions and customer ownership.
+- **PostgreSQL and Drizzle ORM** store users, sessions, menu items, orders, and order lines. Checkout computes totals on the server and records line items in one transaction. A request ID makes retries safe, and saved names and prices keep receipts readable after menu changes.
+- **Drizzle Kit** generates the versioned migration files from [`server/src/db/schema.js`](server/src/db/schema.js). Run `npm run db:generate -- --name=describe_change` after a schema update, review the SQL, then run `npm run db:migrate`.
+- **HttpOnly cookies** carry expiring sessions. Browser storage retains the draft cart and a checkout retry key. Saved receipts and pickup status come from the API.
 - **Tailwind CSS** provides the responsive layouts and visual styles. The shared café theme and reusable link and button styles live in [`src/styles.css`](src/styles.css).
-- **Vite** builds static files for the demo. The café information and pickup timeline are simulated.
 
 ## Tests and build
 
 ```sh
 npm test
+export TEST_DATABASE_URL=postgresql://campus_bites:campus_bites_local@localhost:5432/campus_bites
+npm run test:api
 npx playwright install chromium
 npm run test:e2e
 ```
 
-The unit tests cover cart arithmetic, quantity limits, snapshots, tracking boundaries, and storage recovery. The browser tests build the production app and check navigation and the ordering flow on desktop and mobile Chromium. To build without testing, run `npm run build`.
+Use a local PostgreSQL test connection whose role can create databases. The API and browser runners create and clean up their own temporary databases. Unit tests cover the cart and storage. API tests cover authentication, permissions, CRUD, price conflicts, transaction rollback, retries, and receipts. Desktop and mobile browser tests exercise the real API and database.
 
-## GitHub Pages
+## Deploy to GitHub Pages and Railway
 
-Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. The [Pages workflow](.github/workflows/pages.yml) builds and tests the app, then deploys `dist/` from `main`.
+1. In Railway, create a PostgreSQL 18 service and an API service using the repository root and [`railway.toml`](railway.toml). Set `DATABASE_URL` on the API to the private Postgres service reference, such as `${{Postgres.DATABASE_URL}}`. Railway supplies `PORT`. The configured pre-deploy command applies migrations, and `/api/health` verifies database connectivity.
+2. Use two HTTPS hostnames under a domain you control, for example `campus-bites.example.com` for GitHub Pages and `api.campus-bites.example.com` for Railway. Add the DNS records provided by both hosts. Set `APP_ORIGINS` on the API to the exact frontend origin, such as `https://campus-bites.example.com`, and `TRUST_PROXY=1` for the single Railway proxy hop.
+3. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** and configure the frontend custom domain. Add the repository Actions variable `VITE_API_URL` with the HTTPS API origin. The [Pages workflow](.github/workflows/pages.yml) tests against PostgreSQL, builds the frontend with the public API URL, and deploys `dist/`.
+4. Run `npm run admin:create` in the API service with temporary `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` environment variables. Verify API health, signup, an order, and the staff pickup flow from the hosted frontend.
 
 ## Credits
 
-- Original UI and sample menu for CSCI426 Advanced Web Programming, Phase 1.
+- Original UI and sample menu for CSCI426 Advanced Web Programming, Phases 1 and 2.
 - The [Campus Bites logo](public/campus-bites-mark.png) and [favicon](public/campus-bites-icon.png) use a bitten burger mark created with OpenAI ImageGen.
 - The food photographs in [`public/images`](public/images) were generated for this project using OpenAI ImageGen and compressed to WebP. They depict sample menu items.
 - [Barlow Condensed](public/licenses/barlow-condensed.txt) and [DM Sans](public/licenses/dm-sans.txt) are distributed under the SIL Open Font License. [Lucide icons](public/licenses/lucide-react.txt) ship with their license notices.
