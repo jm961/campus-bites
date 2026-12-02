@@ -43,17 +43,28 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Install dependencies
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
         run: npm ci
-      - name: Run unit tests
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Run frontend unit tests
+        working-directory: frontend
         run: npm test
       - name: Test the API against PostgreSQL
-        run: npm run test:api
+        working-directory: backend
+        run: npm test
       - name: Build and test website
+        working-directory: frontend
         run: npm run test:e2e
         env:
           CAMPUS_BITES_BROWSER_CHANNEL: chrome
       - name: Build the production frontend
+        working-directory: frontend
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: |
@@ -67,7 +78,7 @@ jobs:
       - name: Upload website
         uses: actions/upload-pages-artifact@v4
         with:
-          path: dist
+          path: frontend/dist
 
   deploy:
     needs: build

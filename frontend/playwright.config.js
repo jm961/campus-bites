@@ -1,7 +1,11 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
-import { apiOrigin, frontendOrigin } from './tests/e2e/fixtures.js';
+import { apiOrigin, backendFixtureEnv, frontendOrigin } from './tests/e2e/fixtures.js';
 
-const baseURL = `${frontendOrigin}/campus-bites/`;
+const frontendDirectory = fileURLToPath(new URL('.', import.meta.url));
+const frontendUrl = new URL(frontendOrigin);
+const base = '/campus-bites/';
+const baseURL = new URL(base, frontendUrl).href;
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -18,13 +22,16 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'node tests/e2e/start-api.js',
+      command: 'npm --prefix ../backend run test:e2e:serve',
+      cwd: frontendDirectory,
+      env: backendFixtureEnv,
       url: `${apiOrigin}/api/health`,
       reuseExistingServer: false,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
     },
     {
-      command: 'npm run preview -- --base /campus-bites/ --host localhost --port 4175 --strictPort',
+      command: `npm run preview -- --base ${base} --host ${frontendUrl.hostname} --port ${frontendUrl.port} --strictPort`,
+      cwd: frontendDirectory,
       url: baseURL,
       reuseExistingServer: false,
     },

@@ -1,9 +1,0 @@
-*
-!package.json
-!package-lock.json
-!server/
-!server/src/
-!server/src/**
-!server/drizzle/
-!server/drizzle/**
-!Dockerfile

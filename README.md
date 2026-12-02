@@ -6,7 +6,7 @@ Campus Bites is a pickup ordering application for a fictional campus café. Cust
 
 ## Run locally
 
-Use Node.js 22.12 or later, npm, and a PostgreSQL database. The project is tested with PostgreSQL 18. To start a local database with Docker, run:
+Use Node.js 22.12 or later, npm, and PostgreSQL 18. The frontend and backend each have a package and lockfile. Run the setup commands from the repository root.
 
 ```sh
 docker run -d --name campus-bites-db \
@@ -15,21 +15,23 @@ docker run -d --name campus-bites-db \
   -e POSTGRES_DB=campus_bites \
   -v campus-bites-postgres:/var/lib/postgresql \
   postgres:18-alpine
-npm ci
-cp .env.example .env
-npm run db:migrate
-npm run dev:api
+npm --prefix frontend ci
+npm --prefix backend ci
+cp frontend/.env.example frontend/.env
+cp backend/.env.example backend/.env
+npm --prefix backend run db:migrate
+npm --prefix backend run dev
 ```
 
-Start Vite in another terminal:
+Start Vite in another terminal at the repository root.
 
 ```sh
-npm run dev
+npm --prefix frontend run dev
 ```
 
-Open `http://localhost:5173`. The frontend and API should both use `localhost` during development so the browser treats the cookie requests as same-site. If PostgreSQL already uses port 5432, choose another local port and update `DATABASE_URL` in `.env`.
+Open `http://localhost:5173`. The frontend reads `VITE_API_URL` from `frontend/.env`. The frontend and API should both use `localhost` during development so the browser treats the cookie requests as same-site. If PostgreSQL already uses port 5432, choose another local port and update `DATABASE_URL` in `backend/.env`.
 
-For a staff account, set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the ignored `.env` file and run `npm run admin:create`. Use a unique password of at least 12 characters and remove these three setup variables once the account exists. Customer accounts use **Create an account** in the app.
+For a staff account, set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the ignored `backend/.env` file and run `npm --prefix backend run admin:create`. Use a unique password of at least 12 characters and remove these three setup variables once the account exists. Customer accounts use **Create an account** in the app.
 
 To demonstrate the workflow, place a pickup order as a customer, then open **Staff** from a separate browser session. Update the order to **Preparing** and then **Ready**. The customer can see those changes in **My orders** and open the same receipt after a reload.
 
@@ -57,35 +59,39 @@ To demonstrate the workflow, place a pickup order as a customer, then open **Sta
 - **React and React Router** render the frontend. Hash routes work under a static site subpath.
 - **Node.js and Express** serve the catalog, account, and order endpoints. The API validates input, checks the origin of writes, and enforces staff permissions and customer ownership.
 - **PostgreSQL and Drizzle ORM** store users, sessions, menu items, orders, and order lines. Checkout computes totals on the server and records line items in one transaction. A request ID makes retries safe, and saved names and prices keep receipts readable after menu changes.
-- **Drizzle Kit** generates the versioned migration files from [`server/src/db/schema.js`](server/src/db/schema.js). Run `npm run db:generate -- --name=describe_change` after a schema update, review the SQL, then run `npm run db:migrate`.
+- **Drizzle Kit** generates the versioned migration files from [`backend/src/db/schema.js`](backend/src/db/schema.js). Run `npm --prefix backend run db:generate -- --name=describe_change` after a schema update, review the SQL, then run `npm --prefix backend run db:migrate`.
 - **HttpOnly cookies** carry expiring sessions. Browser storage retains the draft cart and a checkout retry key. Saved receipts and pickup status come from the API.
-- **Tailwind CSS** provides the responsive layouts and visual styles. The shared café theme and reusable link and button styles live in [`src/styles.css`](src/styles.css).
+- **Tailwind CSS** provides the responsive layouts and visual styles. The shared café theme and reusable link and button styles live in [`frontend/src/styles.css`](frontend/src/styles.css).
 
 ## Tests and build
 
 ```sh
-npm test
+npm --prefix frontend test
 export TEST_DATABASE_URL=postgresql://campus_bites:campus_bites_local@localhost:5432/campus_bites
-npm run test:api
-npx playwright install chromium
-npm run test:e2e
+npm --prefix backend test
+npm --prefix frontend exec -- playwright install chromium
+npm --prefix frontend run test:e2e
 ```
 
-Use a local PostgreSQL test connection whose role can create databases. The API and browser runners create and clean up their own temporary databases. Unit tests cover the cart and storage. API tests cover authentication, permissions, CRUD, price conflicts, transaction rollback, retries, and receipts. Desktop and mobile browser tests exercise the real API and database.
+Use a local PostgreSQL test connection whose role can create databases. The API and browser runners create and clean up their own temporary databases. The browser runner starts an isolated backend fixture on port 3001 and the frontend preview on port 4175. Stop local servers on those ports before running it. Unit tests cover the cart and storage. API tests cover authentication, permissions, CRUD, price conflicts, transaction rollback, retries, and receipts. Desktop and mobile browser tests exercise the real API and database.
+
+`npm --prefix frontend run build` writes the static build to `frontend/dist/`.
 
 ## Deploy to GitHub Pages and Railway
 
-1. In Railway, create a PostgreSQL 18 service and an API service using the repository root and [`railway.toml`](railway.toml). Set `DATABASE_URL` on the API to the private Postgres service reference, such as `${{Postgres.DATABASE_URL}}`. Railway supplies `PORT`. The configured pre-deploy command applies migrations, and `/api/health` verifies database connectivity.
+1. In Railway, create a PostgreSQL 18 service and an API service. Set the API service **Root Directory** to `/backend` so it builds with the backend Dockerfile. Set `DATABASE_URL` to the private Postgres service reference, such as `${{Postgres.DATABASE_URL}}`. Railway supplies `PORT`. Set the pre-deploy command to `npm run db:migrate` and the healthcheck path to `/api/health` with a 120-second timeout. Set the watch pattern to `/backend/**`.
 2. Use two HTTPS hostnames under a domain you control, for example `campus-bites.example.com` for GitHub Pages and `api.campus-bites.example.com` for Railway. Add the DNS records provided by both hosts. Set `APP_ORIGINS` on the API to the exact frontend origin, such as `https://campus-bites.example.com`, and `TRUST_PROXY=1` for the single Railway proxy hop.
-3. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** and configure the frontend custom domain. Add the repository Actions variable `VITE_API_URL` with the HTTPS API origin. The [Pages workflow](.github/workflows/pages.yml) tests against PostgreSQL, builds the frontend with the public API URL, and deploys `dist/`.
+3. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** and configure the frontend custom domain. Add the repository Actions variable `VITE_API_URL` with the HTTPS API origin. The [Pages workflow](.github/workflows/pages.yml) tests against PostgreSQL, builds the frontend with the public API URL, and deploys `frontend/dist/`.
 4. Run `npm run admin:create` in the API service with temporary `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` environment variables. Verify API health, signup, an order, and the staff pickup flow from the hosted frontend.
+
+Legacy Railway services can read these settings from the repository-absolute config path `/backend/railway.toml`. Railway ends legacy config-file support on January 1, 2027. [Railway configuration reference](https://docs.railway.com/config-as-code/reference)
 
 ## Credits
 
 - Original UI and sample menu for CSCI426 Advanced Web Programming, Phases 1 and 2.
-- The [Campus Bites logo](public/campus-bites-mark.png) and [favicon](public/campus-bites-icon.png) use a bitten burger mark created with OpenAI ImageGen.
-- The food photographs in [`public/images`](public/images) were generated for this project using OpenAI ImageGen and compressed to WebP. They depict sample menu items.
-- [Barlow Condensed](public/licenses/barlow-condensed.txt) and [DM Sans](public/licenses/dm-sans.txt) are distributed under the SIL Open Font License. [Lucide icons](public/licenses/lucide-react.txt) ship with their license notices.
+- The [Campus Bites logo](frontend/public/campus-bites-mark.png) and [favicon](frontend/public/campus-bites-icon.png) use a bitten burger mark created with OpenAI ImageGen.
+- The food photographs in [`frontend/public/images`](frontend/public/images) were generated for this project using OpenAI ImageGen and compressed to WebP. They depict sample menu items.
+- [Barlow Condensed](frontend/public/licenses/barlow-condensed.txt) and [DM Sans](frontend/public/licenses/dm-sans.txt) are distributed under the SIL Open Font License. [Lucide icons](frontend/public/licenses/lucide-react.txt) ship with their license notices.
 
 <details>
 <summary>Image generation prompts</summary>
