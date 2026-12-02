@@ -4,10 +4,11 @@ import { useAuth } from './AuthProvider.jsx'
 
 const accountLink = 'inline-flex min-h-11 items-center text-[0.88rem] font-bold whitespace-nowrap text-muted no-underline hover:text-brand aria-[current=page]:text-brand aria-[current=page]:underline'
 
-export default function AccountNavigation() {
+export default function AccountNavigation({ onNavigate }) {
   const { user, status, logout } = useAuth()
   const [isSigningOut, setIsSigningOut] = useState(false)
   const [logoutError, setLogoutError] = useState('')
+  const accountPath = user?.role === 'admin' ? '/admin' : '/my-orders'
 
   if (status === 'loading') return null
 
@@ -16,6 +17,7 @@ export default function AccountNavigation() {
     setIsSigningOut(true)
     try {
       await logout()
+      onNavigate?.()
     } catch {
       setLogoutError('Couldn’t sign out. Please try again.')
     } finally {
@@ -24,11 +26,11 @@ export default function AccountNavigation() {
   }
 
   return (
-    <div className="relative [@media(max-width:850px)]:col-span-full [@media(max-width:850px)]:row-start-3 [@media(max-width:850px)]:border-t [@media(max-width:850px)]:border-rule">
+    <div className="relative">
       <nav className="flex flex-wrap items-center gap-x-4" aria-label="Account navigation">
         {user ? (
           <>
-            <NavLink className={accountLink} to={user.role === 'admin' ? '/admin' : '/my-orders'}>
+            <NavLink className={accountLink} to={accountPath} onClick={() => onNavigate?.(accountPath)}>
               {user.role === 'admin' ? 'Staff' : 'My orders'}
             </NavLink>
             <button
@@ -41,7 +43,7 @@ export default function AccountNavigation() {
             </button>
           </>
         ) : (
-          <NavLink className={accountLink} to="/login">Sign in</NavLink>
+          <NavLink className={accountLink} to="/login" onClick={() => onNavigate?.('/login')}>Sign in</NavLink>
         )}
       </nav>
       {logoutError && (

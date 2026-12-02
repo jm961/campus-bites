@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import PickupTime from '../features/ordering/PickupTime.jsx';
+import { orderStatusSteps } from '../features/ordering/orderStatus.js';
 import { apiRequest } from '../lib/api.js';
 import { formatPrice, orderReference } from '../lib/format.js';
-import OrderTracker from '../features/ordering/OrderTracker.jsx';
 
-const statusLabels = { received: 'Received', preparing: 'Preparing', ready: 'Ready' };
+const statusLabels = Object.fromEntries(orderStatusSteps.map(({ key, label }) => [key, label]));
 const orderDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
 export default function MyOrders() {
   const [result, setResult] = useState({ orders: [], error: null, loading: true });
-  const [selectedId, setSelectedId] = useState(null);
   const [version, setVersion] = useState(0);
-  const selectedOrder = result.orders.find(({ id }) => id === selectedId) ?? result.orders[0];
 
   useEffect(() => {
     const controller = new AbortController();
@@ -34,21 +34,23 @@ export default function MyOrders() {
       {!result.loading && !result.error && result.orders.length === 0 && (
         <div className="grid gap-4 justify-items-start"><p className="page-copy">Your order history is empty.</p><Link className="button" to="/order">Browse the menu</Link></div>
       )}
-      {selectedOrder && (
-        <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)]">
-          <ul role="list" aria-label="Recent orders" className="divide-y divide-rule rounded-xl border border-rule bg-[#fffdf7]">
-            {result.orders.map((order) => (
-              <li key={order.id}>
-                <button type="button" aria-pressed={order.id === selectedOrder.id} onClick={() => setSelectedId(order.id)}
-                  className="flex w-full flex-wrap justify-between gap-3 px-4 py-3 text-left hover:bg-paper aria-pressed:bg-paper">
-                  <span><strong>{orderReference(order.id)}</strong><br /><span className="text-sm text-muted">{orderDate.format(new Date(order.createdAt))}</span></span>
-                  <span className="text-right"><strong>{formatPrice(order.totalCents)}</strong><br /><span className="text-sm text-brand">{statusLabels[order.status]}</span></span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <OrderTracker key={selectedOrder.id} orderId={selectedOrder.id} />
-        </div>
+      {result.orders.length > 0 && (
+        <ul role="list" aria-label="Recent orders" className="max-w-3xl divide-y divide-rule rounded-xl border border-rule bg-[#fffdf7]">
+          {result.orders.map((order) => (
+            <li key={order.id}>
+              <Link to={`/my-orders/${order.id}`} aria-label={`View order ${orderReference(order.id)}`} aria-describedby={`history-pickup-${order.id}`}
+                className="flex min-h-14 items-center justify-between gap-3 rounded-lg px-4 py-3 no-underline hover:bg-paper">
+                <span>
+                  <strong>{orderReference(order.id)}</strong><br />
+                  <span className="text-sm text-muted">{orderDate.format(new Date(order.createdAt))}</span>
+                  <span id={`history-pickup-${order.id}`} className="mt-1.5 block text-xs leading-normal text-muted"><PickupTime pickupAt={order.pickupAt} /></span>
+                </span>
+                <span className="ml-auto text-right"><strong>{formatPrice(order.totalCents)}</strong><br /><span className="text-sm text-brand">{statusLabels[order.status]}</span></span>
+                <ChevronRight size={19} className="shrink-0 text-muted" aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

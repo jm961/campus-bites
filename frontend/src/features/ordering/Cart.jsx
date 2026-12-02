@@ -4,13 +4,12 @@ import { MAX_QUANTITY } from '../../lib/cart.js';
 
 const quantityButton = 'inline-grid min-h-[44px] w-[44px] cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-ink enabled:hover:bg-paper disabled:cursor-default disabled:opacity-[0.55]';
 
-export default function Cart({ summary, cartRef, onChange, onPlaceOrder, storageAvailable, submitting, checkoutLabel, checkoutDisabled, error }) {
+export default function Cart({ summary, menu, soldOutItems, canRetry, onRemoveSoldOut, onChange, onPlaceOrder, storageAvailable, submitting, checkoutLabel, checkoutDisabled, error, pickupOptions }) {
   const { items, itemCount, totalCents } = summary;
 
   return (
-    <section className="min-w-0 scroll-mt-4 rounded-xl border border-rule bg-[#fffdf7] p-[clamp(1rem,2.2vw,1.5rem)] focus-visible:outline-offset-[-4px]" aria-labelledby="cart-heading" ref={cartRef} tabIndex={-1}>
-      <div className="flex flex-wrap items-center justify-between gap-[0.4rem]">
-        <h2 id="cart-heading" className="font-heading text-[clamp(1.9rem,3vw,2.4rem)] leading-none font-bold">Your cart</h2>
+    <section className="min-w-0 rounded-xl border border-rule bg-[#fffdf7] p-[clamp(1rem,2.2vw,1.5rem)]" aria-labelledby="cart-heading">
+      <div className="flex justify-end">
         <span className="rounded-full bg-gold px-[0.6rem] py-1 text-[0.8rem] font-[750]" role="status">
           {itemCount} {itemCount === 1 ? 'item' : 'items'}
         </span>
@@ -48,10 +47,35 @@ export default function Cart({ summary, cartRef, onChange, onPlaceOrder, storage
             </li>
           ))}
         </ul>
-      ) : (
+      ) : menu.status === 'ready' && !soldOutItems.length && (
         <div className="grid min-h-28 place-content-center justify-items-center gap-2 text-center text-[0.9rem] text-muted">
           <ShoppingBag size={23} aria-hidden="true" />
           <p>Add a dish to start your order.</p>
+        </div>
+      )}
+
+      {soldOutItems.length > 0 && (
+        <div className="my-3 grid gap-2">
+          <p className="text-sm text-brand">{canRetry ? 'Retry checkout to check your original order.' : 'Remove sold-out items to continue to checkout.'}</p>
+          <ul className="grid gap-2" aria-label="Sold-out cart items" role="list">
+            {soldOutItems.map((item) => (
+              <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rule bg-paper px-3 py-1" key={item.id}>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <p className="font-bold">{item.name}</p>
+                  <p className="mt-0.5 text-sm text-brand">Sold out</p>
+                </div>
+                <button className="text-link min-h-11 cursor-pointer disabled:opacity-50" type="button" aria-label={`Remove ${item.name}`} disabled={submitting} onClick={() => onRemoveSoldOut(item.id)}>Remove</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {menu.status === 'loading' && <p className="my-4 text-sm text-muted" role="status">Checking current menu prices…</p>}
+      {menu.error && (
+        <div className="my-4 flex flex-wrap items-center gap-3" role="alert">
+          <p>{menu.error}</p>
+          <button className="text-link" type="button" onClick={menu.refresh}>Retry menu</button>
         </div>
       )}
 
@@ -59,6 +83,7 @@ export default function Cart({ summary, cartRef, onChange, onPlaceOrder, storage
         <dt>Total</dt>
         <dd>{formatPrice(totalCents)}</dd>
       </dl>
+      {pickupOptions}
       <button
         className="button w-full justify-between disabled:opacity-[0.55]"
         type="button"

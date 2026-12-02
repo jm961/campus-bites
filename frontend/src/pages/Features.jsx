@@ -2,8 +2,8 @@ import { ReceiptText, ShoppingBag, Utensils } from 'lucide-react'
 import OrderLink from '../components/OrderLink.jsx'
 
 const orderSteps = [
-  { icon: Utensils, title: 'Pick your lunch', detail: 'Explore mains, sides, and drinks in the café menu.' },
-  { icon: ShoppingBag, title: 'Build your bag', detail: 'Add dishes, adjust quantities, and sign in to place a pickup order.' },
+  { icon: Utensils, title: 'Pick your lunch', detail: 'Search mains, sides, and drinks. Open any dish for details or save it to Favorites.' },
+  { icon: ShoppingBag, title: 'Build your bag', detail: 'Adjust quantities in your cart and choose the next available pickup or a scheduled time.' },
   { icon: ReceiptText, title: 'Follow your order', detail: 'Open My orders to find your receipts and check when a pickup is ready.' },
 ]
 

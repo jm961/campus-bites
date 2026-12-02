@@ -6,6 +6,7 @@ export const orderIdSchema = z.uuid();
 
 export const placeOrderSchema = z.strictObject({
   requestId: z.uuid(),
+  pickupAt: z.unknown().optional(),
   items: z.array(z.strictObject({
     itemId: menuItemIdSchema,
     quantity: z.number().int().min(1).max(MAX_ITEM_QUANTITY),

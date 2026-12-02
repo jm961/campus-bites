@@ -1,3 +1,5 @@
+import { isAvailableDish } from './menu.js';
+
 export const MAX_QUANTITY = 9;
 
 const itemIdPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -26,7 +28,7 @@ export function updateCart(cart, itemId, delta) {
 }
 
 export function getCartSummary(cart, menu) {
-  const items = menu.filter(({ id }) => Object.hasOwn(cart, id)).map((item) => ({
+  const items = menu.filter((item) => Object.hasOwn(cart, item.id) && isAvailableDish(item)).map((item) => ({
     ...item,
     quantity: cart[item.id],
     lineTotalCents: item.priceCents * cart[item.id],

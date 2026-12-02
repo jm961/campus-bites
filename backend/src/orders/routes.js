@@ -1,10 +1,15 @@
 import { Router } from 'express';
 import { validate } from '../errors.js';
+import { getPickupSlots } from './pickup-slots.js';
 import { getOrder, listAdminOrders, listCustomerOrders, placeOrder, updateOrderStatus } from './service.js';
 import { orderIdSchema, orderStatusSchema, placeOrderSchema } from './validation.js';
 
 export function createOrdersRouter({ db, requireAuth, requireAdmin }) {
   const router = Router();
+
+  router.get('/pickup-slots', (_request, response) => {
+    response.set('Cache-Control', 'no-store').json(getPickupSlots());
+  });
 
   router.post('/orders', requireAuth, async (request, response) => {
     const input = validate(placeOrderSchema, request.body);

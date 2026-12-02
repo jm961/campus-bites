@@ -206,7 +206,7 @@ test('administrators can create, read, update, and delete menu items', async () 
   const input = menuItem('crud-test-dish', 'Menu CRUD Test Dish');
   const created = await staff.request('/admin/menu', { method: 'POST', body: input });
   assert.equal(created.status, 201);
-  assert.deepEqual(created.body.item, { ...input, featuredOrder: null, imageKey: null });
+  assert.deepEqual(created.body.item, { ...input, featuredOrder: null, imageKey: null, isAvailable: true });
   assertError(await staff.request('/admin/menu', { method: 'POST', body: input }), 409, 'MENU_ITEM_EXISTS');
 
   const menu = await publicClient.request('/menu', { origin: null });
@@ -319,4 +319,106 @@ test('receipts survive menu deletion and admins advance pickup status one step a
     method: 'PATCH', body: { status: 'preparing' },
   }), 409, 'INVALID_STATUS_TRANSITION');
   assert.equal((await owner.request(path)).body.order.status, 'ready');
+});
+
+test('staff can mark visible dishes sold out and restore them for checkout', async () => {
+  const staff = await admin();
+  const { client } = await customer();
+  const publicClient = makeClient();
+  const input = menuItem('availability-test-dish', 'Availability Test Dish');
+  const itemPath = `/admin/menu/${input.id}`;
+  const created = await staff.request('/admin/menu', { method: 'POST', body: input });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.item.isAvailable, true);
+
+  async function setStock(actor, isAvailable) {
+    return actor.request(itemPath, { method: 'PATCH', body: { isAvailable } });
+  }
+
+  assertError(await setStock(client, false), 403, 'FORBIDDEN');
+  assertError(await setStock(staff, 'false'), 400, 'VALIDATION_ERROR');
+  const soldOut = await setStock(staff, false);
+  assert.equal(soldOut.status, 200);
+  assert.equal(soldOut.body.item.isAvailable, false);
+  const menu = await publicClient.request('/menu', { origin: null });
+  assert.equal(menu.body.items.find(({ id }) => id === input.id).isAvailable, false);
+
+  const draft = checkout(wrap, { itemId: input.id, quantity: 1, expectedPriceCents: input.priceCents });
+  const rejected = await client.request('/orders', { method: 'POST', body: draft });
+  assertError(rejected, 409, 'MENU_CHANGED');
+  assert.deepEqual(rejected.body.error.details, { itemIds: [input.id] });
+  assert.deepEqual((await client.request('/orders')).body, { orders: [] });
+
+  const restored = await setStock(staff, true);
+  assert.equal(restored.status, 200);
+  assert.equal(restored.body.item.isAvailable, true);
+  const accepted = await client.request('/orders', { method: 'POST', body: draft });
+  assert.equal(accepted.status, 201);
+  assert.equal(accepted.body.order.totalCents, wrap.expectedPriceCents + input.priceCents);
+
+  assert.equal((await setStock(staff, false)).status, 200);
+  const retry = await client.request('/orders', { method: 'POST', body: draft });
+  assert.equal(retry.status, 200);
+  assert.deepEqual(retry.body, accepted.body);
+});
+
+test('a scheduled pickup is saved on receipts and lists and can be retried after expiry', async ({ mock }) => {
+  const staff = await admin();
+  const { client } = await customer();
+  let currentTime = Date.parse('2026-12-07T08:30:00.000Z');
+  mock.method(Date, 'now', () => currentTime);
+
+  const advertised = await makeClient().request('/pickup-slots', { origin: null });
+  assert.equal(advertised.status, 200);
+  assert.equal(advertised.body.timeZone, 'Asia/Beirut');
+  const [pickupAt, nextSlot] = advertised.body.slots;
+  assert.equal(pickupAt, '2026-12-07T09:00:00.000Z');
+  const draft = { ...checkout(wrap), pickupAt };
+  const created = await client.request('/orders', { method: 'POST', body: draft });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.order.pickupAt, pickupAt);
+
+  const { id } = created.body.order;
+  assert.deepEqual((await client.request(`/orders/${id}`)).body, created.body);
+  assert.deepEqual((await staff.request(`/orders/${id}`)).body, created.body);
+  assert.equal((await client.request('/orders')).body.orders.find((order) => order.id === id).pickupAt, pickupAt);
+  assert.equal((await staff.request('/admin/orders')).body.orders.find((order) => order.id === id).pickupAt, pickupAt);
+  assertError(await client.request('/orders', {
+    method: 'POST', body: { ...draft, pickupAt: nextSlot },
+  }), 409, 'REQUEST_CONFLICT');
+
+  currentTime = Date.parse(pickupAt) + 60_000;
+  const replay = await client.request('/orders', {
+    method: 'POST', body: { ...draft, pickupAt: pickupAt.replace('.000Z', 'Z') },
+  });
+  assert.equal(replay.status, 200);
+  assert.deepEqual(replay.body, created.body);
+  assertError(await client.request('/orders', {
+    method: 'POST', body: { ...checkout(wrap), pickupAt },
+  }), 409, 'PICKUP_SLOT_UNAVAILABLE');
+});
+
+test('invalid pickup selections cannot create an order and ASAP preserves the previous retry hash', async ({ mock }) => {
+  const { client } = await customer();
+  mock.method(Date, 'now', () => Date.parse('2026-12-07T08:30:00.000Z'));
+
+  const draft = checkout(wrap);
+  for (const pickupAt of [123, 'invalid', '2026-12-07T09:05:00.000Z', '2026-12-07T13:00:00.000Z',
+    '2026-12-12T09:00:00.000Z', '2026-12-14T09:00:00.000Z']) {
+    assertError(await client.request('/orders', {
+      method: 'POST', body: { ...draft, pickupAt },
+    }), 409, 'PICKUP_SLOT_UNAVAILABLE');
+  }
+  assert.deepEqual((await client.request('/orders')).body, { orders: [] });
+
+  const created = await client.request('/orders', { method: 'POST', body: draft });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.order.pickupAt, null);
+  const { rows: [stored] } = await database.pool.query('SELECT request_hash FROM orders WHERE id = $1', [created.body.order.id]);
+  const oldHash = createHash('sha256').update(`${wrap.itemId}:${wrap.quantity}:${wrap.expectedPriceCents}`).digest('hex');
+  assert.equal(stored.request_hash, oldHash);
+
+  const replay = await client.request('/orders', { method: 'POST', body: { ...draft, pickupAt: null } });
+  assert.equal(replay.status, 200);
+  assert.deepEqual(replay.body, created.body);
 });

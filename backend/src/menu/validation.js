@@ -9,6 +9,7 @@ const editableMenuItemSchema = z.strictObject({
   description: z.string().trim().min(1).max(500),
   category: z.enum(MENU_CATEGORIES),
   priceCents: priceCentsSchema,
+  isAvailable: z.boolean().optional(),
   featuredOrder: z.number().int().min(1).max(MAX_FEATURED_ORDER).nullish(),
   imageKey: z.enum(MENU_IMAGE_KEYS).nullish(),
 });

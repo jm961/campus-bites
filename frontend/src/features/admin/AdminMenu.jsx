@@ -15,10 +15,12 @@ export default function AdminMenu() {
   const [deleteId, setDeleteId] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState(null)
+  const [changingAvailability, setChangingAvailability] = useState(null)
+  const [availabilityError, setAvailabilityError] = useState(null)
   const [notice, setNotice] = useState('')
   const headingRef = useRef(null)
   const confirmRef = useRef(null)
-  const allowChanges = status === 'ready' && !editor && !deleteId
+  const allowChanges = status === 'ready' && !editor && !deleteId && !changingAvailability
 
   useEffect(() => {
     if (deleteId) confirmRef.current?.focus()
@@ -54,6 +56,23 @@ export default function AdminMenu() {
     setDeleteId(null)
     setDeleteError(null)
     headingRef.current?.focus()
+  }
+
+  async function changeAvailability(item) {
+    const isAvailable = item.isAvailable === false
+    setChangingAvailability(item.id)
+    setAvailabilityError(null)
+    setNotice('')
+    try {
+      await apiRequest(`/api/admin/menu/${encodeURIComponent(item.id)}`, { method: 'PATCH', body: { isAvailable } })
+      setNotice(`${item.name} ${isAvailable ? 'restored' : 'marked sold out'}.`)
+      refresh()
+    } catch (problem) {
+      if (problem.status === 401) void retrySession()
+      setAvailabilityError({ itemId: item.id, problem })
+    } finally {
+      setChangingAvailability(null)
+    }
   }
 
   async function removeItem(item) {
@@ -107,8 +126,18 @@ export default function AdminMenu() {
                 <span className="font-bold tabular-nums">{formatPrice(item.priceCents)}</span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <p className="text-sm text-muted">{item.category}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm text-muted">{item.category}</p>
+                  {item.isAvailable === false && <span className="rounded-full bg-paper px-2 py-1 text-xs font-bold text-brand">Sold out</span>}
+                </div>
                 <div className="flex flex-wrap gap-1">
+                  <button
+                    className={`${itemAction} text-muted hover:text-brand`}
+                    type="button"
+                    aria-label={item.isAvailable === false ? `Restore ${item.name}` : `Mark ${item.name} sold out`}
+                    disabled={!allowChanges}
+                    onClick={() => void changeAvailability(item)}
+                  >{changingAvailability === item.id ? 'Saving…' : item.isAvailable === false ? 'Restore' : 'Mark sold out'}</button>
                   <button
                     className={`${itemAction} text-muted hover:text-brand`}
                     type="button"
@@ -125,6 +154,7 @@ export default function AdminMenu() {
                   >Delete</button>
                 </div>
               </div>
+              {availabilityError?.itemId === item.id && <AdminError error={availabilityError.problem} />}
               {deleteId === item.id && (
                 <div className="grid gap-2 rounded-[0.38rem] border border-rule bg-paper p-3">
                   <p>Delete <strong>{item.name}</strong> from the menu?</p>

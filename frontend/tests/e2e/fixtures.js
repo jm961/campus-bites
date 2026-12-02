@@ -14,3 +14,8 @@ export const backendFixtureEnv = Object.freeze({
   CAMPUS_BITES_E2E_STAFF_EMAIL: staff.email,
   CAMPUS_BITES_E2E_STAFF_PASSWORD: staff.password,
 });
+
+export async function openMobileMenu(page) {
+  const toggle = page.getByRole('banner').getByRole('button', { name: 'Open menu', exact: true });
+  if (await toggle.isVisible()) await toggle.click();
+}

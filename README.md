@@ -1,6 +1,6 @@
 # Campus Bites
 
-Campus Bites is a pickup ordering application for a fictional campus café. Customers can sign up, browse the live menu, place an order, and view their own receipts. Staff can manage menu items and advance pickup orders from received to preparing to ready.
+Campus Bites is a pickup ordering application for a fictional campus café. Customers can search the menu, open dish details, choose a pickup time, and view their receipts. Staff manage menu availability and advance pickup orders from received to preparing to ready.
 
 [Source repository](https://github.com/jm961/campus-bites) · [Phase 1 report](docs/CSCI426-Phase-1-Report.pdf) · [Phase 2 report](docs/CSCI426-Phase-2-Report.pdf)
 
@@ -33,26 +33,60 @@ Open `http://localhost:5173`. The frontend reads `VITE_API_URL` from `frontend/.
 
 For a staff account, set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the ignored `backend/.env` file and run `npm --prefix backend run admin:create`. Use a unique password of at least 12 characters and remove these three setup variables once the account exists. Customer accounts use **Create an account** in the app.
 
-To demonstrate the workflow, place a pickup order as a customer, then open **Staff** from a separate browser session. Update the order to **Preparing** and then **Ready**. The customer can see those changes in **My orders** and open the same receipt after a reload.
+To demonstrate the workflow, choose a time in **Cart** and place a pickup order as a customer. Open **Staff** from a separate browser session to see the scheduled pickup, then move the order to **Preparing** and **Ready**. The customer can open the order from **My orders** to see its pickup time and receipt after a reload.
 
 ## Screenshots
 
-| Customer checkout | Staff workspace | Mobile receipt |
+| Customer cart | Staff workspace | Mobile order details |
 | --- | --- | --- |
-| ![Signed-in customer checkout](docs/screenshots/phase2-checkout.png) | ![Staff menu and pickup queue](docs/screenshots/phase2-staff.png) | ![Mobile order tracking and itemized receipt](docs/screenshots/phase2-my-orders-mobile.png) |
+| ![Customer cart with a scheduled pickup selected](docs/screenshots/phase2-checkout.png) | ![Staff menu availability and scheduled pickup queue](docs/screenshots/phase2-staff.png) | ![Mobile receipt with scheduled pickup, tracking, and reorder action](docs/screenshots/phase2-my-orders-mobile.png) |
+
+| Mobile navigation | Mobile footer |
+| --- | --- |
+| ![Full-screen mobile drawer with storefront and account links](docs/screenshots/mobile-navigation.png) | ![Dark mobile footer with pickup details, page links, account links, and project sharing](docs/screenshots/mobile-footer.png) |
+
+| Favorites | Pickup FAQ |
+| --- | --- |
+| ![Saved dishes with an add-to-cart action](docs/screenshots/phase2-favorites.png) | ![Pickup FAQ with ordering and account questions](docs/screenshots/phase2-faq.png) |
+
+| Menu search and sort | Dish details |
+| --- | --- |
+| ![Live menu with search, sorting, and availability controls](docs/screenshots/phase2-menu-search.png) | ![Dish detail page with description, price, and availability](docs/screenshots/phase2-dish-details.png) |
 
 ## Pages
 
-| Page | What you can do |
-| --- | --- |
-| Home | Preview the café menu and find the ordering page |
-| About | Read about the campus pickup concept |
-| Features | See how to build, place, and track a pickup order |
-| Contact | Find the sample café pickup location and hours |
-| Order | Filter dishes, change the cart, and place a pickup order |
-| Sign in and signup | Access an account or create a customer account |
-| My orders | View recent orders, track pickups, and open receipts |
-| Staff | Create, edit, and delete menu items and update pickup statuses |
+Phase 1 met the five-page minimum with Home, About, Features, Contact, and the dynamic Order page. Its pickup status was simulated in the browser. Phase 2 adds accounts, saved receipts, and staff-managed pickup status.
+
+The current app registers 14 route templates. Nine are public pages, two provide account entry, two are customer-only, and one is staff-only.
+
+| Page | Route | Access | What you can do |
+| --- | --- | --- | --- |
+| Home | `#/` | Public | Preview the café menu and find the ordering page |
+| About | `#/about` | Public | Read about the campus pickup concept |
+| Features | `#/features` | Public | See how to build, place, and track a pickup order |
+| Contact | `#/contact` | Public | Find the sample café pickup location and hours |
+| Order | `#/order` | Public | Search the live menu, filter by category or availability, sort by name or price, and save favorites |
+| Dish details | `#/order/:itemId` | Public | See a dish description, price, and availability and add it to the cart |
+| Cart | `#/cart` | Public | Review quantities and totals, choose ASAP or scheduled pickup, and sign in to place an order |
+| Favorites | `#/favorites` | Public | Browse dishes saved in this browser |
+| FAQ | `#/faq` | Public | Find answers about ordering, pickup, and accounts |
+| Sign in | `#/login` | Account entry | Access an existing account |
+| Create account | `#/signup` | Account entry | Register a customer account |
+| My orders | `#/my-orders` | Customer | Browse recent orders and choose one to open |
+| Order details | `#/my-orders/:orderId` | Customer | View the receipt and pickup time, track status, and reorder at current prices |
+| Staff | `#/admin` | Staff | Manage menu availability, filter the queue by All, Active, or Ready, and update pickup orders |
+
+## Responsive navigation
+
+On narrow screens, the menu drawer covers the viewport and preserves the page position behind it. It groups storefront and account links. **Order now** uses a solid black background. Selecting a link closes the drawer. Escape closes it and returns focus to the menu button.
+
+The dark footer lists Order alongside the other storefront links. It shows the café pickup location and account links for guests, customers, or staff. The WhatsApp and Facebook logos link to sharing options for the published Campus Bites project page. The burger outline animates when the footer comes into view and stays static with reduced motion.
+
+## Pickup and availability
+
+Cart offers **As soon as possible** and **Schedule pickup**. Scheduled pickups use 15-minute weekday slots from 11:00 through 14:45 Beirut time. The API offers slots within a seven-day window starting today and requires at least 30 minutes of lead time. Saved orders show the chosen pickup time in the customer receipt and staff queue.
+
+Staff can mark dishes sold out or restore availability. Customers can still view these dishes, and the API blocks sold-out items at checkout. Existing receipts keep the purchased names, quantities, and prices. A versioned migration adds the availability and pickup-time fields. [Migration](backend/drizzle/0002_menu_availability_pickup.sql)
 
 ## How it works
 
@@ -60,7 +94,7 @@ To demonstrate the workflow, place a pickup order as a customer, then open **Sta
 - **Node.js and Express** serve the catalog, account, and order endpoints. The API validates input, checks the origin of writes, and enforces staff permissions and customer ownership.
 - **PostgreSQL and Drizzle ORM** store users, sessions, menu items, orders, and order lines. Checkout computes totals on the server and records line items in one transaction. A request ID makes retries safe, and saved names and prices keep receipts readable after menu changes.
 - **Drizzle Kit** generates the versioned migration files from [`backend/src/db/schema.js`](backend/src/db/schema.js). Run `npm --prefix backend run db:generate -- --name=describe_change` after a schema update, review the SQL, then run `npm --prefix backend run db:migrate`.
-- **HttpOnly cookies** carry expiring sessions. Browser storage retains the draft cart and a checkout retry key. Saved receipts and pickup status come from the API.
+- **HttpOnly cookies** carry expiring sessions. Browser storage retains the draft cart, favorites, and a checkout retry key. Saved receipts and pickup status come from the API.
 - **Tailwind CSS** provides the responsive layouts and visual styles. The shared café theme and reusable link and button styles live in [`frontend/src/styles.css`](frontend/src/styles.css).
 
 ## Tests and build
@@ -73,7 +107,7 @@ npm --prefix frontend exec -- playwright install chromium
 npm --prefix frontend run test:e2e
 ```
 
-Use a local PostgreSQL test connection whose role can create databases. The API and browser runners create and clean up their own temporary databases. The browser runner starts an isolated backend fixture on port 3001 and the frontend preview on port 4175. Stop local servers on those ports before running it. Unit tests cover the cart and storage. API tests cover authentication, permissions, CRUD, price conflicts, transaction rollback, retries, and receipts. Desktop and mobile browser tests exercise the real API and database.
+Use a local PostgreSQL test connection whose role can create databases. The API and browser runners create and clean up their own temporary databases. The browser runner starts an isolated backend fixture on port 3001 and the frontend preview on port 4175. Stop local servers on those ports before running it. Frontend unit tests cover the cart, menu search and sorting, browser storage, and reorder logic. Backend unit tests check Beirut pickup slots and booking boundaries. API tests cover authentication, permissions, CRUD, sold-out dishes, scheduled pickup, price conflicts, transaction rollback, retries, and receipts. Desktop and mobile browser tests exercise the real API and database. The navigation test covers public page links, the black **Order now** button, footer links, and keyboard operation of the mobile drawer at 320 px. It checks that opening the drawer leaves the main content in place.
 
 `npm --prefix frontend run build` writes the static build to `frontend/dist/`.
 

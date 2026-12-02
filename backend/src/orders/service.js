@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, inArray, sql, sum } from 'drizzle-orm';
 import { menuItems, orderItems, orders, ORDER_STATUSES, users } from '../db/schema.js';
 import { HttpError } from '../errors.js';
+import { getPickupSlots } from './pickup-slots.js';
 
 const orderListLimit = 50;
 const orderFields = {
@@ -10,11 +11,12 @@ const orderFields = {
   createdAt: orders.createdAt,
   updatedAt: orders.updatedAt,
   totalCents: orders.totalCents,
+  pickupAt: orders.pickupAt,
 };
 
 function toSummary(order, itemCount) {
-  const { id, status, createdAt, updatedAt, totalCents, customerName } = order;
-  const summary = { id, status, createdAt, updatedAt, totalCents, itemCount };
+  const { id, status, createdAt, updatedAt, totalCents, pickupAt, customerName } = order;
+  const summary = { id, status, createdAt, updatedAt, totalCents, pickupAt, itemCount };
   if (customerName !== undefined) summary.customerName = customerName;
   return summary;
 }
@@ -49,11 +51,25 @@ async function getDetail(db, order) {
   return { ...toSummary(order, itemCount), items };
 }
 
-function checkoutHash(items) {
+function pickupSlotUnavailable() {
+  return new HttpError(409, 'PICKUP_SLOT_UNAVAILABLE', 'This pickup time is unavailable. Choose another time or order as soon as possible.');
+}
+
+function normalizePickupAt(pickupAt) {
+  if (pickupAt === null) return null;
+  if (typeof pickupAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00(?:\.000)?Z$/.test(pickupAt)) {
+    throw pickupSlotUnavailable();
+  }
+  return pickupAt.endsWith('.000Z') ? pickupAt : `${pickupAt.slice(0, -1)}.000Z`;
+}
+
+function checkoutHash(items, pickupAt) {
   const canonicalLines = items.map(({ itemId, quantity, expectedPriceCents }) => (
     [itemId, quantity, expectedPriceCents].join(':')
   )).sort();
-  return createHash('sha256').update(canonicalLines.join('\n')).digest('hex');
+  const hash = createHash('sha256').update(canonicalLines.join('\n'));
+  if (pickupAt !== null) hash.update(`\npickupAt:${pickupAt}`);
+  return hash.digest('hex');
 }
 
 async function checkoutLines(tx, requestedItems) {
@@ -62,15 +78,16 @@ async function checkoutLines(tx, requestedItems) {
     id: menuItems.id,
     name: menuItems.name,
     priceCents: menuItems.priceCents,
+    isAvailable: menuItems.isAvailable,
   }).from(menuItems)
     .where(inArray(menuItems.id, itemIds))
     .orderBy(asc(menuItems.id))
     .for('share');
 
   const catalog = new Map(availableItems.map((item) => [item.id, item]));
-  const missingIds = itemIds.filter((id) => !catalog.has(id));
-  if (missingIds.length) {
-    throw new HttpError(409, 'MENU_CHANGED', 'Some dishes are unavailable. Review the menu and try again.', { itemIds: missingIds });
+  const unavailableIds = itemIds.filter((id) => !catalog.get(id)?.isAvailable);
+  if (unavailableIds.length) {
+    throw new HttpError(409, 'MENU_CHANGED', 'Some dishes are unavailable. Review the menu and try again.', { itemIds: unavailableIds });
   }
 
   const changedPrices = requestedItems.filter(({ itemId, expectedPriceCents }) => (
@@ -88,8 +105,9 @@ async function checkoutLines(tx, requestedItems) {
   });
 }
 
-export async function placeOrder(db, userId, { requestId, items }) {
-  const requestHash = checkoutHash(items);
+export async function placeOrder(db, userId, { requestId, items, pickupAt = null }) {
+  const selectedPickupAt = normalizePickupAt(pickupAt);
+  const requestHash = checkoutHash(items, selectedPickupAt);
 
   return db.transaction(async (tx) => {
     // Lock the customer before looking up the request so concurrent retries serialize.
@@ -107,8 +125,14 @@ export async function placeOrder(db, userId, { requestId, items }) {
     }
 
     const lines = await checkoutLines(tx, items);
+    if (selectedPickupAt !== null && !getPickupSlots().slots.includes(selectedPickupAt)) {
+      throw pickupSlotUnavailable();
+    }
     const totalCents = lines.reduce((total, line) => total + line.priceCents * line.quantity, 0);
-    const [order] = await tx.insert(orders).values({ userId, requestId, requestHash, totalCents }).returning(orderFields);
+    const [order] = await tx.insert(orders).values({
+      userId, requestId, requestHash, totalCents,
+      pickupAt: selectedPickupAt === null ? null : new Date(selectedPickupAt),
+    }).returning(orderFields);
     await tx.insert(orderItems).values(lines.map((line) => ({ ...line, orderId: order.id })));
 
     return { created: true, order: await getDetail(tx, order) };

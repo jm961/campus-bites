@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { apiRequest } from '../../lib/api.js'
 import { formatPrice, orderReference } from '../../lib/format.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
+import PickupTime from '../ordering/PickupTime.jsx'
 import AdminError from './AdminError.jsx'
 
 const orderStatuses = {
@@ -10,6 +11,7 @@ const orderStatuses = {
   ready: { label: 'Ready' },
 }
 const orderDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+const filterLabels = { all: 'All', active: 'Active', ready: 'Ready' }
 
 export default function AdminOrders() {
   const { retrySession } = useAuth()
@@ -17,7 +19,12 @@ export default function AdminOrders() {
   const [revision, setRevision] = useState(0)
   const [pendingOrderId, setPendingOrderId] = useState(null)
   const [actionError, setActionError] = useState(null)
+  const [filter, setFilter] = useState('all')
   const busy = queue.loading || pendingOrderId !== null
+  const activeOrders = queue.orders.filter(({ status }) => status !== 'ready')
+  const readyOrders = queue.orders.filter(({ status }) => status === 'ready')
+  const ordersByFilter = { all: queue.orders, active: activeOrders, ready: readyOrders }
+  const visibleOrders = ordersByFilter[filter]
 
   useEffect(() => {
     const controller = new AbortController()
@@ -65,12 +72,25 @@ export default function AdminOrders() {
         <h2 id="staff-orders-title" className="font-heading text-3xl font-bold">Pickup orders</h2>
         <button className="button" type="button" disabled={busy} onClick={refreshOrders}>Refresh orders</button>
       </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter pickup orders">
+        {Object.entries(filterLabels).map(([key, label]) => (
+          <button
+            key={key}
+            className="min-h-11 cursor-pointer rounded-full border border-rule px-3 text-sm font-bold text-muted hover:border-brand aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
+            type="button"
+            aria-pressed={filter === key}
+            onClick={() => setFilter(key)}
+          >{label} ({ordersByFilter[key].length})</button>
+        ))}
+      </div>
       {queue.loading && <p className="text-muted" role="status">Loading orders…</p>}
       <AdminError error={queue.error} />
-      {!queue.loading && !queue.error && !queue.orders.length && <p className="text-muted">No orders yet.</p>}
-      {queue.orders.length > 0 && (
+      {!queue.loading && !queue.error && !visibleOrders.length && (
+        <p className="text-muted">{filter === 'all' ? 'No orders yet.' : filter === 'active' ? 'No active orders.' : 'No orders ready for pickup.'}</p>
+      )}
+      {visibleOrders.length > 0 && (
         <ul className="list-none divide-y divide-rule rounded-xl border border-rule bg-[#fffdf7]" role="list">
-          {queue.orders.map((order) => {
+          {visibleOrders.map((order) => {
             const stage = orderStatuses[order.status]
             return (
               <li key={order.id}>
@@ -83,6 +103,7 @@ export default function AdminOrders() {
                     {order.customerName} · {order.itemCount} {order.itemCount === 1 ? 'item' : 'items'}
                   </p>
                   <time className="text-sm text-muted" dateTime={order.createdAt}>{orderDate.format(new Date(order.createdAt))}</time>
+                  <p className="rounded-lg bg-paper px-3 py-2 text-sm leading-normal text-muted"><PickupTime pickupAt={order.pickupAt} /></p>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="rounded-full bg-gold px-3 py-1 text-sm font-bold" role="status">{stage.label}</span>
                     {stage.next && (

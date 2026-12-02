@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  check, index, integer, pgEnum, pgTable, text, timestamp, unique, uuid, varchar,
+  boolean, check, index, integer, pgEnum, pgTable, text, timestamp, unique, uuid, varchar,
 } from 'drizzle-orm/pg-core';
 
 export const MENU_CATEGORIES = ['Mains', 'Sides', 'Drinks'];
@@ -48,6 +48,7 @@ export const menuItems = pgTable('menu_items', {
   description: varchar('description', { length: 500 }).notNull(),
   category: menuCategory('category').notNull(),
   priceCents: integer('price_cents').notNull(),
+  isAvailable: boolean('is_available').notNull().default(true),
   featuredOrder: integer('featured_order'),
   imageKey: menuImageKey('image_key'),
 }, (table) => [
@@ -65,6 +66,7 @@ export const orders = pgTable('orders', {
   requestId: uuid('request_id').notNull(),
   requestHash: varchar('request_hash', { length: 64 }).notNull(),
   totalCents: integer('total_cents').notNull(),
+  pickupAt: date('pickup_at'),
   createdAt: date('created_at').notNull().defaultNow(),
   updatedAt: date('updated_at').notNull().defaultNow(),
 }, (table) => [

@@ -1,13 +1,15 @@
 import { ArrowRight, MapPin, Utensils } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import OrderLink from '../components/OrderLink.jsx'
-import { useMenu } from '../features/ordering/useMenu.js'
+import { PICKUP_LOCATION } from '../data/cafe.js'
+import { useOrderingFlow } from '../features/ordering/OrderingProvider.jsx'
 import { formatPrice } from '../lib/format.js'
+import { dishPath, isAvailableDish } from '../lib/menu.js'
 
 const photos = `${import.meta.env.BASE_URL}images/`
 export default function Home() {
-  const { items, status, error, refresh } = useMenu()
-  const featuredMenu = items.filter(({ featuredOrder }) => Number.isInteger(featuredOrder))
+  const { menu: { items, status, error, refresh } } = useOrderingFlow()
+  const featuredMenu = items.filter((item) => Number.isInteger(item.featuredOrder) && isAvailableDish(item))
     .sort((first, second) => first.featuredOrder - second.featuredOrder)
 
   return (
@@ -56,7 +58,7 @@ export default function Home() {
         <div className="mt-[1.45rem] grid grid-cols-3 gap-x-[clamp(0.9rem,3vw,1.6rem)] gap-y-7 [@media(max-width:520px)]:grid-cols-1">
           {featuredMenu.map((dish) => (
             <article key={dish.id}>
-              <Link className="group block no-underline" to="/order">
+              <Link className="group block no-underline" to={dishPath(dish.id)}>
                 <div className="overflow-hidden rounded-[0.35rem] bg-[#e7dcc5]">
                   {dish.imageKey ? <img
                     className="aspect-[4/3] h-auto w-full object-cover motion-safe:transition-transform motion-safe:duration-[240ms]
@@ -81,7 +83,7 @@ export default function Home() {
           <MapPin className="shrink-0 text-brand" aria-hidden="true" />
           <div>
             <h2 className="font-heading text-[1.8rem] leading-none font-bold">Pick up at the café</h2>
-            <p className="mt-[0.2rem] text-muted">Student Center · Ground floor</p>
+            <p className="mt-[0.2rem] text-muted">{PICKUP_LOCATION.building} · {PICKUP_LOCATION.floor}</p>
           </div>
           <Link className="text-link ml-auto [@media(max-width:520px)]:ml-[2.4rem]" to="/contact">
             Pickup details <ArrowRight size={18} aria-hidden="true" />

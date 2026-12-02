@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../../lib/api.js';
 
-export function useTrackedOrder(orderId, initialOrder) {
+export function useTrackedOrder(orderId) {
   const [result, setResult] = useState(null);
   const [version, setVersion] = useState(0);
   const refresh = useCallback(() => setVersion((current) => current + 1), []);
   const current = result?.orderId === orderId ? result : null;
-  const order = current?.order ?? initialOrder;
+  const order = current?.order;
   const active = order?.status === 'received' || order?.status === 'preparing';
 
   useEffect(() => {

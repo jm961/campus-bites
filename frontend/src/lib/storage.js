@@ -1,27 +1,33 @@
 import { isItemId, MAX_QUANTITY, sanitizeCart } from './cart.js';
+import { isUuid } from './ids.js';
+import { normalizePickupAt } from './pickup.js';
 
 const CART_KEY = 'campus-bites:cart:v2';
 const LEGACY_KEY = 'campus-bites:ordering:v1';
-const idPattern = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
-
 function sanitizeAttempt(attempt) {
-  if (!idPattern.test(attempt?.requestId ?? '') || !idPattern.test(attempt?.userId ?? '')
+  if (!isUuid(attempt?.requestId) || !isUuid(attempt?.userId)
     || !Array.isArray(attempt.items) || !attempt.items.length || attempt.items.length > 50) return null;
   if (!attempt.items.every((item) => isItemId(item?.itemId)
     && Number.isSafeInteger(item.quantity) && item.quantity >= 1 && item.quantity <= MAX_QUANTITY
     && Number.isSafeInteger(item.expectedPriceCents) && item.expectedPriceCents > 0)) return null;
 
+  const pickupAt = normalizePickupAt(attempt.pickupAt);
+  if (attempt.pickupAt != null && !pickupAt) return null;
+
   return {
     requestId: attempt.requestId,
     userId: attempt.userId,
+    pickupAt,
     items: attempt.items.map(({ itemId, quantity, expectedPriceCents }) => ({ itemId, quantity, expectedPriceCents })),
   };
 }
 
 function sanitizeDraft(value) {
+  const attempt = sanitizeAttempt(value?.attempt);
   return {
     cart: sanitizeCart(value?.cart),
-    attempt: sanitizeAttempt(value?.attempt),
+    pickupAt: attempt ? attempt.pickupAt : normalizePickupAt(value?.pickupAt),
+    attempt,
   };
 }
 

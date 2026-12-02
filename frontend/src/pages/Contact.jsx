@@ -1,5 +1,6 @@
 import { Clock3, MapPin } from 'lucide-react'
 import OrderLink from '../components/OrderLink.jsx'
+import { PICKUP_LOCATION } from '../data/cafe.js'
 
 export default function Contact() {
   return (
@@ -9,7 +10,7 @@ export default function Contact() {
         <div className="border-y border-rule py-4">
           <MapPin className="mb-2 inline align-baseline text-brand" aria-hidden="true" />
           <h2 className="font-heading text-[1.85rem] leading-[1.1] font-bold">Pickup counter</h2>
-          <p className="page-copy">Student Center<br />Ground floor</p>
+          <p className="page-copy">{PICKUP_LOCATION.building}<br />{PICKUP_LOCATION.floor}</p>
         </div>
         <div className="border-y border-rule py-4">
           <Clock3 className="mb-2 inline align-baseline text-brand" aria-hidden="true" />
