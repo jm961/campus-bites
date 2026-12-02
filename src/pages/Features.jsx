@@ -9,17 +9,22 @@ const orderSteps = [
 
 export default function Features() {
   return (
-    <section className="container content-page">
-      <h1>How ordering works</h1>
-      <ol className="ordering-steps">
+    <section className="site-container content-page">
+      <h1 className="page-title">How ordering works</h1>
+      <ol className="max-w-[44rem] list-none">
         {orderSteps.map(({ icon: Icon, title, detail }) => (
-          <li key={title}>
-            <span className="step-icon"><Icon aria-hidden="true" /></span>
-            <div><h2>{title}</h2><p>{detail}</p></div>
+          <li key={title} className="flex items-start gap-[0.9rem] border-t border-rule py-[1.05rem] last:border-b">
+            <span className="grid aspect-square w-[2.65rem] shrink-0 place-items-center rounded-full bg-[#eee5d2] text-brand">
+              <Icon className="w-[1.2rem]" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="font-heading text-[1.85rem] leading-[1.1] font-bold">{title}</h2>
+              <p className="page-copy">{detail}</p>
+            </div>
           </li>
         ))}
       </ol>
-      <OrderLink>Start an order</OrderLink>
+      <OrderLink className="mt-[1.65rem]">Start an order</OrderLink>
     </section>
   )
 }

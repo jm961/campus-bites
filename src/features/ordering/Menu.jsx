@@ -5,12 +5,13 @@ import { formatPrice } from '../../lib/format.js';
 import { MAX_QUANTITY } from '../../lib/order.js';
 
 const categories = ['All', ...MENU_CATEGORIES];
+const menuButton = 'inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-full border bg-transparent px-[0.8rem] py-[0.35rem] text-[0.88rem] font-bold transition-colors duration-[160ms] ease-[ease] motion-reduce:transition-none';
 
 function MenuItem({ item, quantity, onChangeQuantity, prioritizeImage }) {
   return (
-    <li className="order-menu-item">
+    <li className="grid min-w-0 grid-cols-[minmax(5rem,34%)_minmax(0,1fr)] items-start gap-3 border-b border-rule pb-[0.85rem] min-[541px]:flex min-[541px]:flex-col min-[541px]:items-stretch">
       <img
-        className="order-menu-image"
+        className="aspect-[4/5] h-auto w-full rounded-[0.55rem] bg-[#eae2d1] object-cover min-[541px]:aspect-[4/3]"
         src={`${import.meta.env.BASE_URL}images/${item.id}.webp`}
         alt=""
         width="640"
@@ -18,16 +19,16 @@ function MenuItem({ item, quantity, onChangeQuantity, prioritizeImage }) {
         loading={prioritizeImage ? 'eager' : 'lazy'}
         decoding="async"
       />
-      <div className="order-menu-details">
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-[0.55rem]">
         <div>
-          <h3>{item.name}</h3>
-          <p>{item.description}</p>
+          <h3 className="font-heading text-[clamp(1.5rem,2.55vw,2.12rem)] leading-[1.03] font-bold">{item.name}</h3>
+          <p className="mt-[0.3rem] text-[0.9rem] leading-[1.46] text-muted">{item.description}</p>
         </div>
-        <div className="order-menu-price">
+        <div className="flex items-center justify-between gap-[0.35rem] font-[750] tabular-nums">
           <span>{formatPrice(item.priceCents)}</span>
           <button
             type="button"
-            className="order-add"
+            className={`${menuButton} border-brand text-brand enabled:hover:bg-brand enabled:hover:text-white disabled:cursor-default disabled:opacity-[0.55]`}
             aria-label={`Add ${item.name}`}
             disabled={quantity >= MAX_QUANTITY}
             onClick={() => onChangeQuantity(item.id, 1)}
@@ -45,14 +46,14 @@ export default function Menu({ cart, itemCount, onChangeQuantity, onViewCart }) 
   const visibleMenu = category === 'All' ? MENU : MENU.filter((item) => item.category === category);
 
   return (
-    <section className="order-menu" aria-labelledby="menu-heading">
-      <div className="order-menu-top">
-        <h2 id="menu-heading">Menu</h2>
-        <div className="order-filters" role="group" aria-label="Filter menu by category">
+    <section aria-labelledby="menu-heading">
+      <div className="mb-[1.15rem] flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 id="menu-heading" className="font-heading text-[clamp(2.1rem,4.5vw,3.25rem)] leading-none font-[750]">Menu</h2>
+        <div className="flex flex-wrap gap-[0.4rem]" role="group" aria-label="Filter menu by category">
           {categories.map((filter) => (
             <button
               key={filter}
-              className="order-filter"
+              className={`${menuButton} border-rule text-ink hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-[#fffdf7]`}
               type="button"
               aria-pressed={category === filter}
               onClick={() => setCategory(filter)}
@@ -63,7 +64,7 @@ export default function Menu({ cart, itemCount, onChangeQuantity, onViewCart }) 
         </div>
       </div>
 
-      <ul className="order-menu-list" role="list">
+      <ul className="grid grid-cols-1 list-none gap-[clamp(0.85rem,2.2vw,1.6rem)] min-[541px]:grid-cols-2" role="list">
         {visibleMenu.map((item, index) => (
           <MenuItem
             key={item.id}
@@ -76,8 +77,8 @@ export default function Menu({ cart, itemCount, onChangeQuantity, onViewCart }) 
       </ul>
 
       {itemCount > 0 && (
-        <div className="order-cart-jump">
-          <button className="button" type="button" onClick={onViewCart}>
+        <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[2] flex justify-center pt-3 min-[821px]:hidden">
+          <button className="button w-[min(100%,26rem)] shadow-[0_0.25rem_1rem_rgb(34_39_25_/_0.18)]" type="button" onClick={onViewCart}>
             <ShoppingBag size={18} aria-hidden="true" />
             View cart ({itemCount})
             <ArrowDown size={18} aria-hidden="true" />

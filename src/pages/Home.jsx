@@ -12,42 +12,75 @@ const featuredMenu = MENU
 export default function Home() {
   return (
     <>
-      <section className="home-hero" aria-labelledby="home-title">
-        <img className="hero-photo" src={`${photos}hero.webp`} width="1600" height="819" alt="" fetchPriority="high" />
-        <div className="container hero-content">
-          <div className="hero-copy">
-            <p className="eyebrow">THE CAMPUS CAFÉ</p>
-            <h1 id="home-title">Campus<br />Bites<span>.</span></h1>
-            <p className="hero-description">Good lunch between classes. Order ahead and pick up at the café.</p>
-            <OrderLink />
+      <section
+        className="relative isolate grid min-h-[clamp(32rem,49vw,41rem)] items-center overflow-hidden bg-[#242921] text-paper
+          after:absolute after:inset-0 after:z-[-1] after:bg-[linear-gradient(90deg,rgb(17_20_15_/_88%),rgb(17_20_15_/_53%)_38%,transparent_68%)]
+          [@media(max-width:720px)]:min-h-[clamp(31rem,112vw,39rem)] [@media(max-width:720px)]:items-end
+          [@media(max-width:720px)]:after:bg-[linear-gradient(0deg,rgb(17_20_15_/_96%),rgb(17_20_15_/_66%)_35%,rgb(17_20_15_/_25%)_72%,transparent)]"
+        aria-labelledby="home-title"
+      >
+        <img
+          className="absolute inset-0 z-[-2] size-full object-cover object-[center_57%] [@media(max-width:720px)]:object-[68%_50%]"
+          src={`${photos}hero.webp`} width="1600" height="819" alt="" fetchPriority="high"
+        />
+        <div className="site-container py-[clamp(2.75rem,7vw,5rem)] [@media(max-width:720px)]:py-[1.65rem]">
+          <div className="max-w-[31rem] motion-safe:animate-hero-enter">
+            <p className="ml-[0.15rem] text-[0.75rem] font-bold tracking-[0.16em] text-gold">THE CAMPUS CAFÉ</p>
+            <h1
+              id="home-title"
+              className="mt-[0.55rem] mb-[1.15rem] font-heading text-[clamp(6rem,10.5vw,10.8rem)] leading-[0.76] font-extrabold tracking-[-0.025em] uppercase
+                [@media(max-width:720px)]:text-[clamp(4.55rem,14.6vw,7rem)]"
+            >
+              Campus<br />Bites<span className="text-gold">.</span>
+            </h1>
+            <p className="mt-[1.7rem] mb-[1.2rem] max-w-[19rem] text-[clamp(1rem,1.5vw,1.15rem)] leading-normal
+              [@media(max-width:720px)]:mt-[1.05rem] [@media(max-width:720px)]:mb-[0.9rem]">
+              Good lunch between classes. Order ahead and pick up at the café.
+            </p>
+            <OrderLink className="bg-gold text-[#242411] hover:bg-[#ffda79] focus-visible:outline-gold" />
           </div>
         </div>
       </section>
-      <section className="container lunch-section" aria-labelledby="lunch-title">
-        <div className="section-heading">
-          <h2 id="lunch-title">The lunch lineup</h2>
+      <section className="site-container py-[clamp(2.35rem,6vw,4.6rem)]" aria-labelledby="lunch-title">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.65rem]">
+          <h2 id="lunch-title" className="font-heading text-[clamp(2.6rem,5.5vw,4.8rem)] leading-[0.95] font-extrabold tracking-[-0.016em]">
+            The lunch lineup
+          </h2>
           <Link className="text-link" to="/order">View full menu <ArrowRight size={18} aria-hidden="true" /></Link>
         </div>
-        <div className="lunch-grid">
+        <div className="mt-[1.45rem] grid grid-cols-3 gap-x-[clamp(0.9rem,3vw,1.6rem)] gap-y-7 [@media(max-width:520px)]:grid-cols-1">
           {featuredMenu.map((dish) => (
-            <article className="lunch-item" key={dish.id}>
-              <Link className="lunch-link" to="/order">
-                <div className="lunch-img"><img src={`${photos}${dish.id}.webp`} width="640" height="480" alt="" loading="lazy" decoding="async" /></div>
-                <div className="lunch-item-label">
-                  <h3>{dish.name}</h3>
-                  <span>{formatPrice(dish.priceCents)}</span>
+            <article key={dish.id}>
+              <Link className="group block no-underline" to="/order">
+                <div className="overflow-hidden rounded-[0.35rem] bg-[#e7dcc5]">
+                  <img
+                    className="aspect-[4/3] h-auto w-full object-cover motion-safe:transition-transform motion-safe:duration-[240ms]
+                      motion-safe:ease-[ease] group-hover:scale-[1.035] [@media(max-width:520px)]:aspect-[5/3]"
+                    src={`${photos}${dish.id}.webp`} width="640" height="480" alt="" loading="lazy" decoding="async"
+                  />
+                </div>
+                <div className="mt-[0.65rem] flex items-baseline justify-between gap-2">
+                  <h3 className="font-heading text-[clamp(1.4rem,2.5vw,2rem)] leading-none font-bold group-hover:underline group-hover:underline-offset-[0.15em]">
+                    {dish.name}
+                  </h3>
+                  <span className="font-bold text-brand">{formatPrice(dish.priceCents)}</span>
                 </div>
               </Link>
-              <p>{dish.description}</p>
+              <p className="mt-[0.35rem] text-[0.92rem] leading-normal text-muted">{dish.description}</p>
             </article>
           ))}
         </div>
       </section>
-      <section className="pickup-strip">
-        <div className="container pickup-strip-inner">
-          <MapPin aria-hidden="true" />
-          <div><h2>Pick up at the café</h2><p>Student Center · Ground floor</p></div>
-          <Link className="text-link" to="/contact">Pickup details <ArrowRight size={18} aria-hidden="true" /></Link>
+      <section className="bg-[#e9dfc8]">
+        <div className="site-container flex items-center gap-[0.9rem] py-[1.35rem] [@media(max-width:520px)]:flex-wrap">
+          <MapPin className="shrink-0 text-brand" aria-hidden="true" />
+          <div>
+            <h2 className="font-heading text-[1.8rem] leading-none font-bold">Pick up at the café</h2>
+            <p className="mt-[0.2rem] text-muted">Student Center · Ground floor</p>
+          </div>
+          <Link className="text-link ml-auto [@media(max-width:520px)]:ml-[2.4rem]" to="/contact">
+            Pickup details <ArrowRight size={18} aria-hidden="true" />
+          </Link>
         </div>
       </section>
     </>

@@ -2,36 +2,40 @@ import { ArrowRight, Minus, Plus, ShoppingBag } from 'lucide-react';
 import { formatPrice } from '../../lib/format.js';
 import { MAX_QUANTITY } from '../../lib/order.js';
 
+const quantityButton = 'inline-grid min-h-[44px] w-[44px] cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-ink enabled:hover:bg-paper disabled:cursor-default disabled:opacity-[0.55]';
+
 export default function Cart({ summary, cartRef, onChange, onPlaceOrder, storageAvailable }) {
   const { items, itemCount, totalCents } = summary;
 
   return (
-    <section className="order-cart" aria-labelledby="cart-heading" ref={cartRef} tabIndex={-1}>
-      <div className="order-cart-heading">
-        <h2 id="cart-heading">Your cart</h2>
-        <span className="order-cart-count" role="status">
+    <section className="min-w-0 scroll-mt-4 rounded-xl border border-rule bg-[#fffdf7] p-[clamp(1rem,2.2vw,1.5rem)] focus-visible:outline-offset-[-4px]" aria-labelledby="cart-heading" ref={cartRef} tabIndex={-1}>
+      <div className="flex flex-wrap items-center justify-between gap-[0.4rem]">
+        <h2 id="cart-heading" className="font-heading text-[clamp(1.9rem,3vw,2.4rem)] leading-none font-bold">Your cart</h2>
+        <span className="rounded-full bg-gold px-[0.6rem] py-1 text-[0.8rem] font-[750]" role="status">
           {itemCount} {itemCount === 1 ? 'item' : 'items'}
         </span>
       </div>
 
       {items.length ? (
-        <ul className="order-cart-items" role="list">
+        <ul className="my-2 list-none divide-y divide-rule" role="list">
           {items.map((item) => (
-            <li key={item.id}>
-              <div className="order-cart-line">
+            <li key={item.id} className="grid gap-[0.4rem] py-[0.7rem]">
+              <div className="flex justify-between gap-3 text-[0.93rem] font-[650] tabular-nums">
                 <span>{item.name}</span>
                 <strong>{formatPrice(item.lineTotalCents)}</strong>
               </div>
-              <div className="order-quantity">
+              <div className="flex items-center justify-self-start rounded-full border border-rule text-[0.85rem] font-bold tabular-nums">
                 <button
+                  className={quantityButton}
                   type="button"
                   aria-label={`Decrease quantity of ${item.name}`}
                   onClick={() => onChange(item.id, -1)}
                 >
                   <Minus size={15} aria-hidden="true" />
                 </button>
-                <span>{item.quantity}</span>
+                <span className="min-w-6 text-center">{item.quantity}</span>
                 <button
+                  className={quantityButton}
                   type="button"
                   aria-label={`Increase quantity of ${item.name}`}
                   onClick={() => onChange(item.id, 1)}
@@ -44,18 +48,18 @@ export default function Cart({ summary, cartRef, onChange, onPlaceOrder, storage
           ))}
         </ul>
       ) : (
-        <div className="order-empty">
+        <div className="grid min-h-28 place-content-center justify-items-center gap-2 text-center text-[0.9rem] text-muted">
           <ShoppingBag size={23} aria-hidden="true" />
           <p>Add a dish to start your order.</p>
         </div>
       )}
 
-      <dl className="order-total">
+      <dl className="flex justify-between gap-3 border-t border-rule py-[0.95rem] font-extrabold tabular-nums">
         <dt>Total</dt>
         <dd>{formatPrice(totalCents)}</dd>
       </dl>
       <button
-        className="button order-place"
+        className="button w-full justify-between disabled:opacity-[0.55]"
         type="button"
         disabled={!itemCount}
         onClick={onPlaceOrder}
@@ -63,7 +67,7 @@ export default function Cart({ summary, cartRef, onChange, onPlaceOrder, storage
         Place demo order <ArrowRight size={17} aria-hidden="true" />
       </button>
       {!storageAvailable && (
-        <p role="status" className="order-storage-message">
+        <p role="status" className="text-[0.82rem] leading-[1.4] text-muted">
           Browser storage is unavailable. Keep this page open to retain your cart and order.
         </p>
       )}

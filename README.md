@@ -37,6 +37,7 @@ Open the address printed by Vite. To try the full workflow, open **Order now**, 
 - **The menu catalog** defines prices in integer cents and supplies both the home preview and the order page.
 - **Shared order rules** compute cart totals and save the placed order as a snapshot. Tracking derives its status from the placement time.
 - **Browser storage** restores a validated cart and receipt. If storage is unavailable, ordering still works in memory while the Order page is open.
+- **Tailwind CSS** provides the responsive layouts and visual styles. The shared café theme and reusable link and button styles live in [`src/styles.css`](src/styles.css).
 - **Vite** builds static files for the demo. The café information and pickup timeline are simulated.
 
 ## Tests and build
