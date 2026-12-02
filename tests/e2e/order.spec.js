@@ -27,6 +27,7 @@ test('places a pickup order and keeps its progress after a refresh', async ({ pa
   await placeOrder.click();
   const tracking = page.getByRole('region', { name: 'Order tracking' });
   await expect(tracking.getByText('Order received', { exact: true })).toBeVisible();
+  await expect(tracking).toBeFocused();
   const orderId = await tracking.getByText(/^CB-[A-Z0-9]+$/).textContent();
   await expect(cart.getByText(chickenWrap, { exact: true })).toHaveCount(0);
 
@@ -41,4 +42,32 @@ test('places a pickup order and keeps its progress after a refresh', async ({ pa
 
   await page.clock.fastForward(30_000);
   await expect(tracking.getByText('Ready for pickup', { exact: true })).toBeVisible();
+});
+
+test('continues ordering when browser storage is blocked', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('Browser storage blocked by test', 'SecurityError');
+      },
+    });
+  });
+  await page.goto('./#/order');
+
+  const cart = page.getByRole('region', { name: 'Your cart' });
+  const placeOrder = cart.getByRole('button', { name: 'Place demo order' });
+  await page.getByRole('button', { name: 'Add Mint Lemonade', exact: true }).click();
+  await expect(cart.getByRole('status').filter({ hasText: 'Browser storage is unavailable' })).toBeVisible();
+  await expect(cart.getByText('Mint Lemonade', { exact: true })).toBeVisible();
+
+  await placeOrder.click();
+  const tracking = page.getByRole('region', { name: 'Order tracking' });
+  await tracking.getByText('Order details', { exact: true }).click();
+  await expect(tracking.getByText('1× Mint Lemonade', { exact: true })).toBeVisible();
+  await expect(tracking.getByText('Order total', { exact: true }).locator('..')).toContainText('$3.50');
+
+  await page.reload();
+  await expect(placeOrder).toBeDisabled();
+  await expect(tracking).toHaveCount(0);
 });

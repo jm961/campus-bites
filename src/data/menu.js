@@ -7,6 +7,7 @@ export const MENU = Object.freeze([
     description: 'Harissa chicken, crunchy greens, and lemon yogurt in a warm flatbread.',
     category: 'Mains',
     priceCents: 950,
+    featuredOrder: 2,
   },
   {
     id: 'falafel-bowl',
@@ -14,6 +15,7 @@ export const MENU = Object.freeze([
     description: 'Golden falafel, fresh vegetables, and herby tahini.',
     category: 'Mains',
     priceCents: 850,
+    featuredOrder: 3,
   },
   {
     id: 'smash-burger',
@@ -21,6 +23,7 @@ export const MENU = Object.freeze([
     description: 'Smashed beef, melted cheese, pickles, and house sauce on a toasted bun.',
     category: 'Mains',
     priceCents: 1090,
+    featuredOrder: 1,
   },
   {
     id: 'zaatar-fries',
