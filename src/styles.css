@@ -58,14 +58,11 @@ h1, h2, h3, p { margin: 0; }
   white-space: nowrap;
   text-decoration: none;
 }
-.wordmark-icon {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--red);
-  color: #fff;
+.wordmark-mark {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  object-fit: contain;
 }
 .wordmark-dot { color: var(--red); }
 .site-nav { display: flex; align-items: center; gap: clamp(0.6rem, 2.4vw, 2.25rem); }

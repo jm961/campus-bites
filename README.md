@@ -56,11 +56,14 @@ Set **Settings → Pages → Build and deployment → Source** to **GitHub Actio
 ## Credits
 
 - Original UI and sample menu for CSCI426 Advanced Web Programming, Phase 1.
+- The [Campus Bites logo](public/campus-bites-mark.png) and [favicon](public/campus-bites-icon.png) use a bitten burger mark created with OpenAI ImageGen.
 - The food photographs in [`public/images`](public/images) were generated for this project using OpenAI ImageGen and compressed to WebP. They depict sample menu items.
 - [Barlow Condensed](public/licenses/barlow-condensed.txt) and [DM Sans](public/licenses/dm-sans.txt) are distributed under the SIL Open Font License. [Lucide icons](public/licenses/lucide-react.txt) ship with their license notices.
 
 <details>
 <summary>Image generation prompts</summary>
+
+**Logo** — Use case: logo-brand. Design a text-free app icon for Campus Bites, a modern campus café and pickup restaurant. One centered compact logo mark on transparent background: a perfectly solid tomato-red circular badge (#A83022) with a solid warm ivory (#F8F4EA) smash burger pictogram punched cleanly out of the middle. Burger has just a domed top bun, a bold wavy filling stroke, and a rounded lower bun. Two smoothly scalloped bites graze the TOP RIGHT of the ivory top bun, exposing red badge below and making the bitten burger unmistakable. Heavy shapes, minimal gaps, large interior symbol, optical balance and lots of breathing room to the edge of the red circle. Precise and flat like a professional hand-built brand pictogram, playful fast casual, drawn for legibility at 16 x 16 pixels. Circle fills about 84 percent of the square; fully transparent outside the circle. ONLY tomato red and warm ivory. Absolutely no typography, letters, text, words, numbers, seeds, outlines, gradients, shading, fine details, mockups, embossing, shadows, or other ornaments.
 
 **Hero** — Wide horizontal website hero. A beautiful double smash cheeseburger with shiny toasted bun, rippling lettuce, double beef patties, dripping American cheese and pickles, a few golden fries falling out of a red-and-white checkered paper liner, on a dark olive near-black café table. Place ALL food in the rightmost 52% of frame, dominant juicy burger on right side with ample margin. Left 45% must remain very dark smooth charcoal olive tabletop, low detail to host large white headline. Rich late afternoon hard window light highlights shiny bun and fries, premium casual campus café food editorial, appetizing, warm, tactile, imperfect authentic styling. Wide landscape. One uninterrupted scene, no text, no letters, no logos, no bordering.
 

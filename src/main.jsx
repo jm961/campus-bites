@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { ArrowRight, Utensils } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/dm-sans/latin-400.css'
@@ -24,6 +24,15 @@ const navigation = [
   { label: 'Features', path: '/features' },
   { label: 'Contact', path: '/contact' },
 ]
+
+function Wordmark({ label }) {
+  return (
+    <Link className="wordmark" to="/" aria-label={label}>
+      <img className="wordmark-mark" src={`${import.meta.env.BASE_URL}campus-bites-mark.png`} alt="" width="36" height="36" />
+      <span>Campus Bites<span className="wordmark-dot">.</span></span>
+    </Link>
+  )
+}
 
 function App() {
   const { pathname } = useLocation()
@@ -50,10 +59,7 @@ function App() {
       <a className="skip-link" href="#main-content" onClick={skipToMain}>Skip to content</a>
       <header className="site-header">
         <div className="container header-inner">
-          <Link className="wordmark" to="/" aria-label="Campus Bites home">
-            <span className="wordmark-icon"><Utensils size={18} aria-hidden="true" /></span>
-            <span>Campus Bites<span className="wordmark-dot">.</span></span>
-          </Link>
+          <Wordmark label="Campus Bites home" />
           <nav className="site-nav" aria-label="Main navigation">
             {navigation.map(({ label, path }) => (
               <NavLink key={path} to={path} end>{label}</NavLink>
@@ -76,10 +82,7 @@ function App() {
       </main>
       <footer className="site-footer">
         <div className="container footer-inner">
-          <Link className="wordmark" to="/">
-            <span className="wordmark-icon"><Utensils size={18} aria-hidden="true" /></span>
-            <span>Campus Bites<span className="wordmark-dot">.</span></span>
-          </Link>
+          <Wordmark />
           <p>A CSCI426 restaurant ordering demo.</p>
           <Link className="text-link" to="/order">See the menu <ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
