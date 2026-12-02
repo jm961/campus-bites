@@ -3,8 +3,8 @@ import OrderLink from '../components/OrderLink.jsx'
 
 const orderSteps = [
   { icon: Utensils, title: 'Pick your lunch', detail: 'Explore mains, sides, and drinks in the café menu.' },
-  { icon: ShoppingBag, title: 'Build your bag', detail: 'Add dishes, adjust quantities, and check your total before placing a demo order.' },
-  { icon: ReceiptText, title: 'Follow your order', detail: 'See when your order is received, being prepared, and ready for pickup.' },
+  { icon: ShoppingBag, title: 'Build your bag', detail: 'Add dishes, adjust quantities, and sign in to place a pickup order.' },
+  { icon: ReceiptText, title: 'Follow your order', detail: 'Open My orders to find your receipts and check when a pickup is ready.' },
 ]
 
 export default function Features() {

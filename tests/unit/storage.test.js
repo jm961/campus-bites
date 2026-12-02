@@ -1,91 +1,45 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { createOrder, MAX_QUANTITY } from '../../src/lib/order.js';
-import { loadOrderingState, saveOrderingState } from '../../src/lib/storage.js';
+import test from 'node:test';
+import { loadDraft, saveDraft } from '../../src/lib/storage.js';
 
-const EMPTY_STATE = { cart: {}, latestOrder: null };
-const PLACED_AT = 1_800_000_000_000;
+const draftKey = 'campus-bites:cart:v2';
+const legacyKey = 'campus-bites:ordering:v1';
+const attempt = {
+  userId: '84502e7a-9fd5-4c2c-9dc7-2c85f09642d8',
+  requestId: '84502e7a-9fd5-4c2c-9dc7-2c85f09642d9',
+  items: [{ itemId: 'wrap', quantity: 1, expectedPriceCents: 950 }],
+};
 
-function makeStorage() {
-  const entries = new Map();
+function memoryStorage(initial = {}) {
+  const records = new Map(Object.entries(initial));
   return {
-    getItem: (key) => entries.get(key) ?? null,
-    setItem: (key, value) => entries.set(key, value),
+    getItem: (key) => records.get(key) ?? null,
+    setItem: (key, value) => records.set(key, value),
   };
 }
 
-test('ordering state restores the in-progress cart and latest order together', () => {
-  const storage = makeStorage();
-  const state = {
-    cart: { 'mint-lemonade': 2 },
-    latestOrder: createOrder({ 'falafel-bowl': 1, 'zaatar-fries': 1 }, PLACED_AT),
-  };
-
-  assert.deepEqual(loadOrderingState(storage), EMPTY_STATE);
-  assert.equal(saveOrderingState(state, storage), true);
-  assert.deepEqual(loadOrderingState(storage), state);
+test('legacy data keeps the draft cart and discards simulated receipts', () => {
+  const storage = memoryStorage({ [legacyKey]: JSON.stringify({ cart: { wrap: 1 }, latestOrder: { id: 'fake' } }) });
+  assert.deepEqual(loadDraft(storage), { cart: { wrap: 1 }, attempt: null });
 });
 
-test('loadOrderingState recovers from malformed JSON and filters invalid cart entries', () => {
-  assert.deepEqual(loadOrderingState({ getItem: () => '[' }), EMPTY_STATE);
-  assert.deepEqual(loadOrderingState({ getItem: () => 'true' }), EMPTY_STATE);
-
-  const stored = {
-    cart: JSON.parse('{"chicken-wrap":2,"falafel-bowl":"3","smash-burger":-1,"zaatar-fries":1000,"mint-lemonade":0.5,"unknown":2,"__proto__":1}'),
-    latestOrder: { id: 'bad-order', placedAt: 'yesterday', items: [] },
-  };
-
-  assert.deepEqual(loadOrderingState({ getItem: () => JSON.stringify(stored) }), {
-    cart: { 'chicken-wrap': 2, 'zaatar-fries': MAX_QUANTITY },
-    latestOrder: null,
-  });
+test('a checkout retry survives a reload with the original request body and account ID', () => {
+  const storage = memoryStorage();
+  const draft = { cart: { wrap: 1 }, attempt };
+  assert.equal(saveDraft(draft, storage), true);
+  assert.deepEqual(loadDraft(storage), draft);
 });
 
-test('loadOrderingState keeps purchased item prices and recomputes receipt totals', () => {
-  const previousOrder = {
-    id: 'CB-PREVIOUS',
-    placedAt: PLACED_AT,
-    items: [{ id: 'old-sandwich', name: 'Old Sandwich', priceCents: 123, quantity: 2, lineTotalCents: 1 }],
-    itemCount: 900,
-    totalCents: 900,
-  };
-  const storage = { getItem: () => JSON.stringify({ latestOrder: previousOrder }) };
-
-  assert.deepEqual(loadOrderingState(storage).latestOrder, {
-    ...previousOrder,
-    items: [{ ...previousOrder.items[0], lineTotalCents: 246 }],
-    itemCount: 2,
-    totalCents: 246,
-  });
+test('invalid saved attempts are ignored without deleting a valid cart', () => {
+  const storage = memoryStorage({ [draftKey]: JSON.stringify({ cart: { wrap: 1 }, attempt: {
+    ...attempt, items: [{ itemId: 'wrap', quantity: -1, expectedPriceCents: 950 }],
+  } }) });
+  assert.deepEqual(loadDraft(storage), { cart: { wrap: 1 }, attempt: null });
 });
 
-test('loadOrderingState drops an invalid receipt without dropping a valid cart', () => {
-  const cart = { 'chicken-wrap': 2 };
-  const order = createOrder(cart, PLACED_AT);
-  const invalidReceipts = [
-    { ...order, placedAt: Infinity },
-    { ...order, items: [] },
-    { ...order, items: [...order.items, order.items[0]] },
-    { ...order, items: [{ ...order.items[0], priceCents: -1 }] },
-    { ...order, items: [{ ...order.items[0], quantity: MAX_QUANTITY + 1 }] },
-  ];
-
-  for (const latestOrder of invalidReceipts) {
-    const storage = { getItem: () => JSON.stringify({ cart, latestOrder }) };
-    assert.deepEqual(loadOrderingState(storage), { cart, latestOrder: null });
-  }
-});
-
-test('storage access failures allow ordering to continue in memory', () => {
-  const blockedStorage = {
-    getItem() { throw new Error('Access denied'); },
-    setItem() { throw new Error('Quota exceeded'); },
-  };
-  const state = { cart: { 'mint-lemonade': 1 }, latestOrder: null };
-
-  assert.deepEqual(loadOrderingState(null), EMPTY_STATE);
-  assert.equal(saveOrderingState(state, null), false);
-  assert.deepEqual(loadOrderingState(blockedStorage), EMPTY_STATE);
-  assert.equal(saveOrderingState(state, blockedStorage), false);
-  assert.deepEqual(state.cart, { 'mint-lemonade': 1 });
+test('malformed or blocked browser storage falls back to an empty in-memory draft', () => {
+  const blocked = { getItem() { throw Error('Blocked'); }, setItem() { throw Error('Blocked'); } };
+  assert.deepEqual(loadDraft(memoryStorage({ [draftKey]: '{invalid' })), { cart: {}, attempt: null });
+  assert.deepEqual(loadDraft(blocked), { cart: {}, attempt: null });
+  assert.equal(saveDraft({ cart: { wrap: 1 }, attempt: null }, blocked), false);
 });

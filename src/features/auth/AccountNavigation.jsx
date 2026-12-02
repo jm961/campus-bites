@@ -1,0 +1,54 @@
+import { useState } from 'react'
+import { NavLink } from 'react-router-dom'
+import { useAuth } from './AuthProvider.jsx'
+
+const accountLink = 'inline-flex min-h-11 items-center text-[0.88rem] font-bold whitespace-nowrap text-muted no-underline hover:text-brand aria-[current=page]:text-brand aria-[current=page]:underline'
+
+export default function AccountNavigation() {
+  const { user, status, logout } = useAuth()
+  const [isSigningOut, setIsSigningOut] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
+
+  if (status === 'loading') return null
+
+  async function signOut() {
+    setLogoutError('')
+    setIsSigningOut(true)
+    try {
+      await logout()
+    } catch {
+      setLogoutError('Couldn’t sign out. Please try again.')
+    } finally {
+      setIsSigningOut(false)
+    }
+  }
+
+  return (
+    <div className="relative [@media(max-width:850px)]:col-span-full [@media(max-width:850px)]:row-start-3 [@media(max-width:850px)]:border-t [@media(max-width:850px)]:border-rule">
+      <nav className="flex flex-wrap items-center gap-x-4" aria-label="Account navigation">
+        {user ? (
+          <>
+            <NavLink className={accountLink} to={user.role === 'admin' ? '/admin' : '/my-orders'}>
+              {user.role === 'admin' ? 'Staff' : 'My orders'}
+            </NavLink>
+            <button
+              className={`${accountLink} cursor-pointer disabled:cursor-default disabled:opacity-60`}
+              type="button"
+              disabled={isSigningOut}
+              onClick={signOut}
+            >
+              {isSigningOut ? 'Signing out…' : 'Sign out'}
+            </button>
+          </>
+        ) : (
+          <NavLink className={accountLink} to="/login">Sign in</NavLink>
+        )}
+      </nav>
+      {logoutError && (
+        <p className="pb-2 text-sm text-brand min-[851px]:absolute min-[851px]:right-0 min-[851px]:z-10 min-[851px]:w-max min-[851px]:rounded min-[851px]:border min-[851px]:border-rule min-[851px]:bg-paper min-[851px]:p-2 min-[851px]:shadow" role="alert">
+          {logoutError}
+        </p>
+      )}
+    </div>
+  )
+}

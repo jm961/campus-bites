@@ -1,15 +1,15 @@
-import { ArrowRight, MapPin } from 'lucide-react'
+import { ArrowRight, MapPin, Utensils } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import OrderLink from '../components/OrderLink.jsx'
-import { MENU } from '../data/menu.js'
+import { useMenu } from '../features/ordering/useMenu.js'
 import { formatPrice } from '../lib/format.js'
 
 const photos = `${import.meta.env.BASE_URL}images/`
-const featuredMenu = MENU
-  .filter(({ featuredOrder }) => Number.isInteger(featuredOrder))
-  .sort((first, second) => first.featuredOrder - second.featuredOrder)
-
 export default function Home() {
+  const { items, status, error, refresh } = useMenu()
+  const featuredMenu = items.filter(({ featuredOrder }) => Number.isInteger(featuredOrder))
+    .sort((first, second) => first.featuredOrder - second.featuredOrder)
+
   return (
     <>
       <section
@@ -48,16 +48,21 @@ export default function Home() {
           </h2>
           <Link className="text-link" to="/order">View full menu <ArrowRight size={18} aria-hidden="true" /></Link>
         </div>
+        {status === 'loading' && !items.length && <p className="mt-4 text-muted" role="status">Loading featured dishes…</p>}
+        {error && <div className="mt-4 flex flex-wrap items-center gap-3" role="alert">
+          <p>{error}</p><button className="text-link" type="button" onClick={refresh}>Retry menu</button>
+        </div>}
+        {status === 'ready' && !featuredMenu.length && <p className="mt-4 text-muted">See the full menu for today’s dishes.</p>}
         <div className="mt-[1.45rem] grid grid-cols-3 gap-x-[clamp(0.9rem,3vw,1.6rem)] gap-y-7 [@media(max-width:520px)]:grid-cols-1">
           {featuredMenu.map((dish) => (
             <article key={dish.id}>
               <Link className="group block no-underline" to="/order">
                 <div className="overflow-hidden rounded-[0.35rem] bg-[#e7dcc5]">
-                  <img
+                  {dish.imageKey ? <img
                     className="aspect-[4/3] h-auto w-full object-cover motion-safe:transition-transform motion-safe:duration-[240ms]
                       motion-safe:ease-[ease] group-hover:scale-[1.035] [@media(max-width:520px)]:aspect-[5/3]"
-                    src={`${photos}${dish.id}.webp`} width="640" height="480" alt="" loading="lazy" decoding="async"
-                  />
+                    src={`${photos}${dish.imageKey}.webp`} width="640" height="480" alt="" loading="lazy" decoding="async"
+                  /> : <div className="grid aspect-[4/3] place-items-center text-brand" aria-hidden="true"><Utensils size={32} /></div>}
                 </div>
                 <div className="mt-[0.65rem] flex items-baseline justify-between gap-2">
                   <h3 className="font-heading text-[clamp(1.4rem,2.5vw,2rem)] leading-none font-bold group-hover:underline group-hover:underline-offset-[0.15em]">

@@ -1,24 +1,23 @@
 import { useState } from 'react';
-import { ArrowDown, Plus, ShoppingBag } from 'lucide-react';
-import { MENU, MENU_CATEGORIES } from '../../data/menu.js';
+import { ArrowDown, Plus, ShoppingBag, Utensils } from 'lucide-react';
+import { MENU_CATEGORIES } from '../../data/menu.js';
 import { formatPrice } from '../../lib/format.js';
-import { MAX_QUANTITY } from '../../lib/order.js';
+import { MAX_QUANTITY } from '../../lib/cart.js';
 
 const categories = ['All', ...MENU_CATEGORIES];
 const menuButton = 'inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-full border bg-transparent px-[0.8rem] py-[0.35rem] text-[0.88rem] font-bold transition-colors duration-[160ms] ease-[ease] motion-reduce:transition-none';
 
-function MenuItem({ item, quantity, onChangeQuantity, prioritizeImage }) {
+const photoClasses = 'aspect-[4/5] h-auto w-full rounded-[0.55rem] bg-[#eae2d1] object-cover min-[541px]:aspect-[4/3]';
+
+function MenuItem({ item, quantity, onChangeQuantity, prioritizeImage, submitting }) {
   return (
     <li className="grid min-w-0 grid-cols-[minmax(5rem,34%)_minmax(0,1fr)] items-start gap-3 border-b border-rule pb-[0.85rem] min-[541px]:flex min-[541px]:flex-col min-[541px]:items-stretch">
-      <img
-        className="aspect-[4/5] h-auto w-full rounded-[0.55rem] bg-[#eae2d1] object-cover min-[541px]:aspect-[4/3]"
-        src={`${import.meta.env.BASE_URL}images/${item.id}.webp`}
-        alt=""
-        width="640"
-        height="480"
-        loading={prioritizeImage ? 'eager' : 'lazy'}
-        decoding="async"
-      />
+      {item.imageKey ? (
+        <img className={photoClasses} src={`${import.meta.env.BASE_URL}images/${item.imageKey}.webp`} alt=""
+          width="640" height="480" loading={prioritizeImage ? 'eager' : 'lazy'} decoding="async" />
+      ) : (
+        <div className={`${photoClasses} grid place-items-center text-brand`} aria-hidden="true"><Utensils size={30} /></div>
+      )}
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-[0.55rem]">
         <div>
           <h3 className="font-heading text-[clamp(1.5rem,2.55vw,2.12rem)] leading-[1.03] font-bold">{item.name}</h3>
@@ -30,7 +29,7 @@ function MenuItem({ item, quantity, onChangeQuantity, prioritizeImage }) {
             type="button"
             className={`${menuButton} border-brand text-brand enabled:hover:bg-brand enabled:hover:text-white disabled:cursor-default disabled:opacity-[0.55]`}
             aria-label={`Add ${item.name}`}
-            disabled={quantity >= MAX_QUANTITY}
+            disabled={submitting || quantity >= MAX_QUANTITY}
             onClick={() => onChangeQuantity(item.id, 1)}
           >
             <Plus size={16} aria-hidden="true" /> Add
@@ -41,9 +40,9 @@ function MenuItem({ item, quantity, onChangeQuantity, prioritizeImage }) {
   );
 }
 
-export default function Menu({ cart, itemCount, onChangeQuantity, onViewCart }) {
+export default function Menu({ menu, cart, itemCount, submitting, onChangeQuantity, onViewCart }) {
   const [category, setCategory] = useState('All');
-  const visibleMenu = category === 'All' ? MENU : MENU.filter((item) => item.category === category);
+  const visibleMenu = category === 'All' ? menu.items : menu.items.filter((item) => item.category === category);
 
   return (
     <section aria-labelledby="menu-heading">
@@ -64,14 +63,20 @@ export default function Menu({ cart, itemCount, onChangeQuantity, onViewCart }) 
         </div>
       </div>
 
+      {menu.status === 'loading' && <p className="mb-4 text-muted" role="status">Loading menu…</p>}
+      {menu.error && <div className="mb-4 flex flex-wrap items-center gap-3" role="alert">
+        <p>{menu.error}</p><button className="text-link" type="button" onClick={menu.refresh}>Retry menu</button>
+      </div>}
+      {menu.status === 'ready' && !visibleMenu.length && <p className="text-muted">No dishes in this category.</p>}
       <ul className="grid grid-cols-1 list-none gap-[clamp(0.85rem,2.2vw,1.6rem)] min-[541px]:grid-cols-2" role="list">
         {visibleMenu.map((item, index) => (
           <MenuItem
             key={item.id}
             item={item}
-            quantity={cart[item.id] ?? 0}
+            quantity={Object.hasOwn(cart, item.id) ? cart[item.id] : 0}
             onChangeQuantity={onChangeQuantity}
             prioritizeImage={index < 2}
+            submitting={submitting}
           />
         ))}
       </ul>

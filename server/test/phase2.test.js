@@ -1,0 +1,322 @@
+import assert from 'node:assert/strict';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { createApp } from '../src/app.js';
+import { createAdminAccount } from '../src/auth/accounts.js';
+import { createDatabase } from '../src/db/client.js';
+
+const frontendOrigin = 'https://campus-bites.example';
+const cookieName = '__Host-campus-bites-session';
+const testPassword = 'temporary campus bites password';
+const wrap = { itemId: 'chicken-wrap', expectedPriceCents: 950, quantity: 1 };
+const lemonade = { itemId: 'mint-lemonade', expectedPriceCents: 350, quantity: 1 };
+const testDatabaseName = `campus_bites_api_${randomBytes(8).toString('hex')}`;
+const migrationsFolder = fileURLToPath(new URL('../drizzle/', import.meta.url));
+
+let setupPool;
+let database;
+let databaseCreated = false;
+let server;
+let apiUrl;
+
+before(async () => {
+  const connectionString = process.env.TEST_DATABASE_URL;
+  assert.ok(connectionString, 'Set TEST_DATABASE_URL to a PostgreSQL URL whose user can create a temporary database.');
+
+  const setup = createDatabase(connectionString);
+  setupPool = setup.pool;
+  await setupPool.query(`CREATE DATABASE ${testDatabaseName}`);
+  databaseCreated = true;
+
+  const testUrl = new URL(connectionString);
+  testUrl.pathname = `/${testDatabaseName}`;
+  database = createDatabase(testUrl.href);
+  await migrate(database.db, { migrationsFolder });
+  server = createApp({
+    db: database.db,
+    allowedOrigins: [frontendOrigin],
+    cookieSecure: true,
+    rateLimit: false,
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  apiUrl = `http://127.0.0.1:${server.address().port}/api`;
+});
+
+after(async () => {
+  try {
+    if (server?.listening) {
+      await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    }
+  } finally {
+    try {
+      await database?.pool.end();
+      if (databaseCreated) await setupPool.query(`DROP DATABASE ${testDatabaseName}`);
+    } finally {
+      await setupPool?.end();
+    }
+  }
+});
+
+function makeClient() {
+  let storedCookie;
+  return {
+    get cookie() { return storedCookie; },
+    async request(path, { method = 'GET', body, origin = frontendOrigin, cookie = storedCookie } = {}) {
+      const headers = { Accept: 'application/json' };
+      if (origin) headers.Origin = origin;
+      if (cookie) headers.Cookie = cookie;
+      if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+      const response = await fetch(`${apiUrl}${path}`, { method, headers, body: JSON.stringify(body) });
+      const setCookie = response.headers.get('set-cookie');
+      if (setCookie) {
+        const [pair] = setCookie.split(';');
+        storedCookie = pair.endsWith('=') ? undefined : pair;
+      }
+      return { status: response.status, headers: response.headers, body: response.status === 204 ? undefined : await response.json() };
+    },
+  };
+}
+
+function account(name) {
+  return { name, email: `${randomUUID()}@example.test`, password: testPassword };
+}
+
+async function customer(name = 'Campus Customer') {
+  const client = makeClient();
+  const credentials = account(name);
+  const response = await client.request('/auth/signup', { method: 'POST', body: credentials });
+  assert.equal(response.status, 201, response.body.error?.message);
+  return { client, credentials, user: response.body.user };
+}
+
+async function admin() {
+  const client = makeClient();
+  const credentials = account('Campus Administrator');
+  const user = await createAdminAccount(database.db, credentials);
+  assert.equal(user.role, 'admin');
+  const { email, password } = credentials;
+  const response = await client.request('/auth/login', { method: 'POST', body: { email, password } });
+  assert.equal(response.status, 200, response.body.error?.message);
+  return client;
+}
+
+function menuItem(id, name, priceCents = 700) {
+  return { id, name, description: 'Campus Bites integration test dish.', category: 'Mains', priceCents };
+}
+
+function checkout(...items) {
+  return { requestId: randomUUID(), items };
+}
+
+function assertError(response, status, code) {
+  assert.equal(response.status, status, response.body?.error?.message);
+  assert.equal(response.body.error.code, code);
+}
+
+test('signup normalizes credentials and only creates customers', async () => {
+  const client = makeClient();
+  const credentials = account('  Campus Student  ');
+  const input = { ...credentials, email: `  ${credentials.email.toUpperCase()}  ` };
+
+  const injected = await client.request('/auth/signup', { method: 'POST', body: { ...input, role: 'admin' } });
+  assertError(injected, 400, 'VALIDATION_ERROR');
+  assert.equal(client.cookie, undefined);
+
+  const response = await client.request('/auth/signup', { method: 'POST', body: input });
+  assert.equal(response.status, 201);
+  const { user } = response.body;
+  assert.deepEqual(user, { id: user.id, name: 'Campus Student', email: credentials.email, role: 'customer' });
+  const setCookie = response.headers.get('set-cookie');
+  assert.ok(setCookie.startsWith(`${cookieName}=`));
+  assert.match(setCookie, /; Path=\//);
+  assert.match(setCookie, /; HttpOnly/);
+  assert.match(setCookie, /; Secure/);
+  assert.match(setCookie, /; SameSite=Strict/);
+  assert.doesNotMatch(setCookie, /; Domain=/i);
+  const token = client.cookie.slice(cookieName.length + 1);
+  const { rows: [session] } = await database.pool.query('SELECT token_hash FROM sessions WHERE user_id = $1', [user.id]);
+  assert.equal(session.token_hash, createHash('sha256').update(token).digest('hex'));
+  assertError(await client.request('/auth/signup', { method: 'POST', body: input }), 409, 'EMAIL_IN_USE');
+});
+
+test('rejects invalid credentials and expired or revoked sessions', async () => {
+  const { client, credentials, user } = await customer();
+  assertError(await client.request('/auth/login', {
+    method: 'POST', body: { email: credentials.email, password: 'incorrect' },
+  }), 401, 'INVALID_CREDENTIALS');
+  assertError(await client.request('/auth/session', {
+    cookie: `${cookieName}=${randomBytes(32).toString('base64url')}`,
+  }), 401, 'AUTH_REQUIRED');
+  assert.deepEqual((await client.request('/auth/session')).body, { user });
+
+  await database.pool.query(`UPDATE sessions SET created_at = now() - interval '1 hour',
+    expires_at = now() - interval '1 minute' WHERE user_id = $1`, [user.id]);
+  assertError(await client.request('/auth/session'), 401, 'AUTH_REQUIRED');
+
+  const { email, password } = credentials;
+  const login = await client.request('/auth/login', { method: 'POST', body: { email, password } });
+  assert.equal(login.status, 200);
+  assert.deepEqual(login.body, { user });
+  const liveCookie = client.cookie;
+  assert.equal((await client.request('/auth/logout', { method: 'POST' })).status, 204);
+  assert.equal(client.cookie, undefined);
+  assertError(await client.request('/auth/session', { cookie: liveCookie }), 401, 'AUTH_REQUIRED');
+});
+
+test('requires an allowed browser origin for writes even with a valid cookie', async () => {
+  const { client } = await customer();
+  const request = checkout(wrap);
+  for (const origin of ['https://wrong.example', null]) {
+    const denied = await client.request('/orders', { method: 'POST', body: request, origin });
+    assertError(denied, 403, 'ORIGIN_NOT_ALLOWED');
+    assert.equal(denied.headers.get('access-control-allow-origin'), null);
+  }
+  assert.deepEqual((await client.request('/orders')).body, { orders: [] });
+  const accepted = await client.request('/orders', { method: 'POST', body: request });
+  assert.equal(accepted.status, 201);
+  assert.equal(accepted.headers.get('access-control-allow-origin'), frontendOrigin);
+  assert.equal(accepted.headers.get('access-control-allow-credentials'), 'true');
+});
+
+test('customers cannot access another customer’s order or use staff endpoints', async () => {
+  const { client: owner } = await customer('Order Owner');
+  const { client: otherCustomer } = await customer('Other Customer');
+  const created = await owner.request('/orders', { method: 'POST', body: checkout(lemonade) });
+  assert.equal(created.status, 201);
+  const { order } = created.body;
+  assert.deepEqual((await owner.request(`/orders/${order.id}`)).body, { order });
+  assertError(await otherCustomer.request(`/orders/${order.id}`), 404, 'ORDER_NOT_FOUND');
+  assert.deepEqual((await otherCustomer.request('/orders')).body, { orders: [] });
+  assertError(await owner.request('/admin/orders'), 403, 'FORBIDDEN');
+  assertError(await owner.request(`/admin/orders/${order.id}/status`, {
+    method: 'PATCH', body: { status: 'preparing' },
+  }), 403, 'FORBIDDEN');
+  assertError(await owner.request('/admin/menu', {
+    method: 'POST', body: menuItem('staff-dish', 'Staff Dish'),
+  }), 403, 'FORBIDDEN');
+});
+
+test('administrators can create, read, update, and delete menu items', async () => {
+  const staff = await admin();
+  const publicClient = makeClient();
+  const input = menuItem('crud-test-dish', 'Menu CRUD Test Dish');
+  const created = await staff.request('/admin/menu', { method: 'POST', body: input });
+  assert.equal(created.status, 201);
+  assert.deepEqual(created.body.item, { ...input, featuredOrder: null, imageKey: null });
+  assertError(await staff.request('/admin/menu', { method: 'POST', body: input }), 409, 'MENU_ITEM_EXISTS');
+
+  const menu = await publicClient.request('/menu', { origin: null });
+  assert.equal(menu.status, 200);
+  assert.ok(menu.body.items.some(({ id, priceCents }) => id === input.id && priceCents === 700));
+  const updated = await staff.request(`/admin/menu/${input.id}`, {
+    method: 'PATCH', body: { name: 'Updated Test Dish', priceCents: 825 },
+  });
+  assert.equal(updated.status, 200);
+  assert.deepEqual(updated.body.item, { ...created.body.item, name: 'Updated Test Dish', priceCents: 825 });
+  assert.ok((await publicClient.request('/menu')).body.items.some(({ id, priceCents }) => id === input.id && priceCents === 825));
+
+  const deleted = await staff.request(`/admin/menu/${input.id}`, { method: 'DELETE' });
+  assert.equal(deleted.status, 204);
+  assert.ok((await publicClient.request('/menu')).body.items.every(({ id }) => id !== input.id));
+  assertError(await staff.request(`/admin/menu/${input.id}`, { method: 'DELETE' }), 404, 'MENU_ITEM_NOT_FOUND');
+});
+
+test('unavailable menu items and stale prices leave no order', async () => {
+  const { client } = await customer();
+  const unavailable = await client.request('/orders', {
+    method: 'POST', body: checkout(wrap, { itemId: 'missing-test-dish', quantity: 1, expectedPriceCents: 500 }),
+  });
+  assertError(unavailable, 409, 'MENU_CHANGED');
+  assert.deepEqual(unavailable.body.error.details, { itemIds: ['missing-test-dish'] });
+
+  const stale = await client.request('/orders', {
+    method: 'POST', body: checkout(wrap, { ...lemonade, expectedPriceCents: 300 }),
+  });
+  assertError(stale, 409, 'PRICE_CHANGED');
+  assert.deepEqual(stale.body.error.details, { itemIds: [lemonade.itemId] });
+  assert.deepEqual((await client.request('/orders')).body, { orders: [] });
+});
+
+test('a failed receipt insert rolls back its order and leaves the request ID reusable', async () => {
+  const staff = await admin();
+  const { client } = await customer();
+  const item = menuItem('rollback-test-dish', 'Checkout Rollback Test Dish');
+  assert.equal((await staff.request('/admin/menu', { method: 'POST', body: item })).status, 201);
+  const request = checkout(wrap, { itemId: item.id, quantity: 1, expectedPriceCents: item.priceCents });
+
+  await database.pool.query("ALTER TABLE order_items ADD CONSTRAINT reject_rollback_test CHECK (name <> 'Checkout Rollback Test Dish')");
+  try {
+    assertError(await client.request('/orders', { method: 'POST', body: request }), 500, 'INTERNAL_ERROR');
+    assert.deepEqual((await client.request('/orders')).body, { orders: [] });
+    const { rows } = await database.pool.query('SELECT id FROM orders WHERE request_id = $1', [request.requestId]);
+    assert.deepEqual(rows, []);
+  } finally {
+    await database.pool.query('ALTER TABLE order_items DROP CONSTRAINT reject_rollback_test');
+  }
+
+  const retried = await client.request('/orders', { method: 'POST', body: request });
+  assert.equal(retried.status, 201);
+  assert.equal(retried.body.order.items.length, 2);
+  assert.equal(retried.body.order.totalCents, 1650);
+});
+
+test('concurrent retries return one receipt and reject request ID reuse for different items', async () => {
+  const { client } = await customer();
+  const input = checkout(wrap, lemonade);
+  const responses = await Promise.all([
+    client.request('/orders', { method: 'POST', body: input }),
+    client.request('/orders', { method: 'POST', body: { ...input, items: [lemonade, wrap] } }),
+  ]);
+  assert.deepEqual(responses.map(({ status }) => status).sort(), [200, 201]);
+  const { order } = responses[0].body;
+  assert.deepEqual(responses[1].body, { order });
+  assert.equal(order.totalCents, 1300);
+  const listed = await client.request('/orders');
+  assert.deepEqual(listed.body.orders.map(({ id }) => id), [order.id]);
+  assertError(await client.request('/orders', {
+    method: 'POST', body: { ...input, items: [{ ...wrap, quantity: 2 }, lemonade] },
+  }), 409, 'REQUEST_CONFLICT');
+});
+
+test('receipts survive menu deletion and admins advance pickup status one step at a time', async () => {
+  const staff = await admin();
+  const { client: owner, user } = await customer('Snapshot Owner');
+  const item = menuItem('snapshot-test-dish', 'Snapshot Test Dish', 725);
+  assert.equal((await staff.request('/admin/menu', { method: 'POST', body: item })).status, 201);
+  const created = await owner.request('/orders', {
+    method: 'POST', body: checkout({ itemId: item.id, quantity: 2, expectedPriceCents: item.priceCents }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body;
+  assert.equal(order.status, 'received');
+  assert.equal(order.totalCents, 1450);
+  assert.equal((await staff.request(`/admin/menu/${item.id}`, { method: 'DELETE' })).status, 204);
+
+  const path = `/orders/${order.id}`;
+  const expected = { ...order, items: [{ ...order.items[0], itemId: null }] };
+  assert.deepEqual((await owner.request(path)).body, { order: expected });
+  assert.deepEqual((await staff.request(path)).body, { order: expected });
+  assert.ok((await staff.request('/admin/orders')).body.orders.some(({ id, customerName }) => (
+    id === order.id && customerName === user.name
+  )));
+
+  const statusPath = `/admin${path}/status`;
+  const droppedStep = await staff.request(statusPath, { method: 'PATCH', body: { status: 'ready' } });
+  assertError(droppedStep, 409, 'INVALID_STATUS_TRANSITION');
+  assert.equal((await owner.request(path)).body.order.status, 'received');
+
+  for (const status of ['preparing', 'ready']) {
+    const updated = await staff.request(statusPath, { method: 'PATCH', body: { status } });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.order.status, status);
+    assert.deepEqual(updated.body.order.items, expected.items);
+  }
+  assertError(await staff.request(statusPath, {
+    method: 'PATCH', body: { status: 'preparing' },
+  }), 409, 'INVALID_STATUS_TRANSITION');
+  assert.equal((await owner.request(path)).body.order.status, 'ready');
+});

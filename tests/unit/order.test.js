@@ -1,87 +1,45 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { MENU } from '../../src/data/menu.js';
-import {
-  createOrder,
-  getCartSummary,
-  getOrderStatus,
-  MAX_QUANTITY,
-  ORDER_STATUS_TIMES_MS,
-  updateCart,
-} from '../../src/lib/order.js';
+import test from 'node:test';
+import { checkoutItems, getCartSummary, MAX_QUANTITY, sanitizeCart, updateCart } from '../../src/lib/cart.js';
 
-const WRAP = 'chicken-wrap';
-const FRIES = 'zaatar-fries';
-const PLACED_AT = 1_800_000_000_000;
+const menu = [
+  { id: 'wrap', name: 'Wrap', priceCents: 950 },
+  { id: 'lemonade', name: 'Lemonade', priceCents: 350 },
+];
 
-test('updateCart adds items, clamps quantities, and removes items at zero', () => {
-  const initialCart = Object.freeze({ [WRAP]: 2 });
-  const withFries = updateCart(initialCart, FRIES, 1);
-  const fullCart = updateCart(withFries, WRAP, MAX_QUANTITY + 1);
-
-  assert.deepEqual(initialCart, { [WRAP]: 2 });
-  assert.deepEqual(withFries, { [WRAP]: 2, [FRIES]: 1 });
-  assert.deepEqual(fullCart, { [WRAP]: MAX_QUANTITY, [FRIES]: 1 });
-  assert.deepEqual(updateCart(fullCart, WRAP, -MAX_QUANTITY), { [FRIES]: 1 });
-  assert.deepEqual(updateCart({}, WRAP, -1), {});
+test('cart adds, caps, and removes a line while keeping the previous cart immutable', () => {
+  const cart = { wrap: 1 };
+  const capped = updateCart(cart, 'wrap', 15);
+  assert.deepEqual(cart, { wrap: 1 });
+  assert.deepEqual(capped, { wrap: MAX_QUANTITY });
+  assert.deepEqual(updateCart(capped, 'wrap', -MAX_QUANTITY), {});
 });
 
-test('updateCart ignores unknown item IDs and invalid quantity changes', () => {
-  const cart = { [WRAP]: 2 };
-
-  for (const id of ['unknown', '__proto__']) {
-    assert.deepEqual(updateCart(cart, id, 1), cart);
-  }
-
-  for (const change of [0, 1.5, '2', Number.NaN, Number.POSITIVE_INFINITY]) {
-    assert.deepEqual(updateCart(cart, WRAP, change), cart);
+test('invalid or no-op cart changes retain the prior object', () => {
+  const cart = { wrap: MAX_QUANTITY };
+  for (const [itemId, delta] of [[null, 1], ['bad ID', 1], ['wrap', 0.5], ['wrap', 1], ['other', -1]]) {
+    assert.equal(updateCart(cart, itemId, delta), cart);
   }
 });
 
-test('getCartSummary totals known items in cents and counts all units', () => {
-  const wrap = MENU.find(({ id }) => id === WRAP);
-  const fries = MENU.find(({ id }) => id === FRIES);
-  const summary = getCartSummary({ [WRAP]: 2, [FRIES]: 3, unknown: 2 });
-
-  assert.deepEqual(summary, {
-    items: [
-      { ...wrap, quantity: 2, lineTotalCents: wrap.priceCents * 2 },
-      { ...fries, quantity: 3, lineTotalCents: fries.priceCents * 3 },
-    ],
-    itemCount: 5,
-    totalCents: wrap.priceCents * 2 + fries.priceCents * 3,
+test('sanitization drops invalid entries and accepts items added to the live catalog', () => {
+  assert.deepEqual(sanitizeCart({ 'new-dish': 3, wrap: 90, 'bad ID': 1, empty: 0, wrong: '2' }), {
+    'new-dish': 3, wrap: MAX_QUANTITY,
   });
-  assert.deepEqual(getCartSummary({}), { items: [], itemCount: 0, totalCents: 0 });
+  assert.deepEqual(sanitizeCart(['wrap']), {});
 });
 
-test('createOrder captures the purchased quantities and totals independently of the cart', () => {
-  const cart = { [WRAP]: 2 };
-  const { name, priceCents } = MENU.find(({ id }) => id === WRAP);
-  const order = createOrder(cart, PLACED_AT);
-  cart[WRAP] = 3;
+test('a summary uses current catalog prices and excludes unavailable items', () => {
+  const summary = getCartSummary({ wrap: 2, lemonade: 1, removed: 9 }, menu);
+  assert.equal(summary.itemCount, 3);
+  assert.equal(summary.totalCents, 2250);
+  assert.deepEqual(summary.items.map(({ id, lineTotalCents }) => [id, lineTotalCents]), [['wrap', 1900], ['lemonade', 350]]);
+});
 
-  assert.match(order.id, /^CB-[0-9A-Z]+$/);
-  assert.equal(order.placedAt, PLACED_AT);
-  assert.deepEqual(order.items, [
-    { id: WRAP, name, priceCents, quantity: 2, lineTotalCents: priceCents * 2 },
+test('checkout sends identifiers, quantities, and the displayed unit prices in stable order', () => {
+  const summary = getCartSummary({ wrap: 2, lemonade: 1 }, menu);
+  assert.deepEqual(checkoutItems(summary), [
+    { itemId: 'lemonade', quantity: 1, expectedPriceCents: 350 },
+    { itemId: 'wrap', quantity: 2, expectedPriceCents: 950 },
   ]);
-  assert.equal(order.itemCount, 2);
-  assert.equal(order.totalCents, priceCents * 2);
-  assert.throws(() => { order.items[0].quantity = 4; }, TypeError);
-  assert.throws(() => { order.items.pop(); }, TypeError);
-  assert.throws(() => { order.totalCents = 0; }, TypeError);
-  assert.equal(createOrder({}, PLACED_AT), null);
-});
-
-test('getOrderStatus changes at the preparation and pickup boundaries', () => {
-  const order = createOrder({ [WRAP]: 1 }, PLACED_AT);
-  const { preparing, ready } = ORDER_STATUS_TIMES_MS;
-
-  assert.equal(getOrderStatus(null, PLACED_AT), null);
-  assert.equal(getOrderStatus(order, PLACED_AT - 1), 'confirmed');
-  assert.equal(getOrderStatus(order, PLACED_AT + preparing - 1), 'confirmed');
-  assert.equal(getOrderStatus(order, PLACED_AT + preparing), 'preparing');
-  assert.equal(getOrderStatus(order, PLACED_AT + ready - 1), 'preparing');
-  assert.equal(getOrderStatus(order, PLACED_AT + ready), 'ready');
-  assert.equal(getOrderStatus(order, PLACED_AT + ready + 1), 'ready');
 });

@@ -15,10 +15,26 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       pages: read
+    env:
+      TEST_DATABASE_URL: postgresql://campus_bites:campus_bites_test@localhost:5432/campus_bites_test
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: campus_bites
+          POSTGRES_PASSWORD: campus_bites_test
+          POSTGRES_DB: campus_bites_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U campus_bites -d campus_bites_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Check out source
         uses: actions/checkout@v6
@@ -31,10 +47,21 @@ jobs:
         run: npm ci
       - name: Run unit tests
         run: npm test
+      - name: Test the API against PostgreSQL
+        run: npm run test:api
       - name: Build and test website
         run: npm run test:e2e
         env:
           CAMPUS_BITES_BROWSER_CHANNEL: chrome
+      - name: Build the production frontend
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: |
+          if [[ "$VITE_API_URL" != https://* ]]; then
+            echo "::error::Set VITE_API_URL to the public HTTPS API origin."
+            exit 1
+          fi
+          npm run build
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload website

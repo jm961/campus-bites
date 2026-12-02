@@ -1,36 +1,65 @@
-import { useEffect, useState } from 'react';
-import { createOrder, getCartSummary, updateCart } from '../../lib/order.js';
-import { loadOrderingState, saveOrderingState } from '../../lib/storage.js';
+import { useEffect, useRef, useState } from 'react';
+import { apiRequest } from '../../lib/api.js';
+import { checkoutItems, getCartSummary, updateCart } from '../../lib/cart.js';
+import { loadDraft, saveDraft } from '../../lib/storage.js';
 
-export function useOrdering() {
-  const [ordering, setOrdering] = useState(loadOrderingState);
+export function useOrdering(menu, refreshMenu) {
+  const [draft, setDraft] = useState(loadDraft);
   const [storageAvailable, setStorageAvailable] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
+  const submittingRef = useRef(false);
+  const summary = getCartSummary(draft.cart, menu);
 
   useEffect(() => {
-    setStorageAvailable(saveOrderingState(ordering));
-  }, [ordering]);
+    setStorageAvailable(saveDraft(draft));
+  }, [draft]);
 
   function changeQuantity(itemId, delta) {
-    setOrdering((current) => {
+    if (submittingRef.current) return;
+    setError(null);
+    setDraft((current) => {
       const cart = updateCart(current.cart, itemId, delta);
-      return cart === current.cart ? current : { ...current, cart };
+      return cart === current.cart ? current : { cart, attempt: null };
     });
   }
 
-  function placeOrder() {
-    const placedAt = Date.now();
-    setOrdering((current) => {
-      const order = createOrder(current.cart, placedAt);
-      return order ? { cart: {}, latestOrder: order } : current;
-    });
+  async function placeOrder(userId) {
+    if (submittingRef.current) return null;
+    const existingAttempt = draft.attempt?.userId === userId ? draft.attempt : null;
+    const items = existingAttempt?.items ?? checkoutItems(summary);
+    if (!items.length) return null;
+
+    const attempt = existingAttempt ?? { requestId: crypto.randomUUID(), items, userId };
+    const pendingDraft = { ...draft, attempt };
+    submittingRef.current = true;
+    setSubmitting(true);
+    setError(null);
+    // Write the retry key before sending the request so a refresh can recover an ambiguous checkout.
+    setStorageAvailable(saveDraft(pendingDraft));
+    setDraft(pendingDraft);
+
+    try {
+      const { order } = await apiRequest('/api/orders', {
+        method: 'POST', body: { requestId: attempt.requestId, items: attempt.items },
+      });
+      setDraft({ cart: {}, attempt: null });
+      return order;
+    } catch (problem) {
+      setError(problem);
+      if (['PRICE_CHANGED', 'MENU_CHANGED'].includes(problem.code)) {
+        setDraft((current) => ({ ...current, attempt: null }));
+        refreshMenu();
+      }
+      return null;
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   }
 
   return {
-    cart: ordering.cart,
-    latestOrder: ordering.latestOrder,
-    summary: getCartSummary(ordering.cart),
-    storageAvailable,
-    changeQuantity,
-    placeOrder,
+    cart: draft.cart, summary, storageAvailable, submitting, error,
+    retryUserId: draft.attempt?.userId, changeQuantity, placeOrder,
   };
 }

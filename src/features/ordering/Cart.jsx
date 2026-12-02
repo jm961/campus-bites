@@ -1,10 +1,10 @@
 import { ArrowRight, Minus, Plus, ShoppingBag } from 'lucide-react';
 import { formatPrice } from '../../lib/format.js';
-import { MAX_QUANTITY } from '../../lib/order.js';
+import { MAX_QUANTITY } from '../../lib/cart.js';
 
 const quantityButton = 'inline-grid min-h-[44px] w-[44px] cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-ink enabled:hover:bg-paper disabled:cursor-default disabled:opacity-[0.55]';
 
-export default function Cart({ summary, cartRef, onChange, onPlaceOrder, storageAvailable }) {
+export default function Cart({ summary, cartRef, onChange, onPlaceOrder, storageAvailable, submitting, checkoutLabel, checkoutDisabled, error }) {
   const { items, itemCount, totalCents } = summary;
 
   return (
@@ -29,6 +29,7 @@ export default function Cart({ summary, cartRef, onChange, onPlaceOrder, storage
                   className={quantityButton}
                   type="button"
                   aria-label={`Decrease quantity of ${item.name}`}
+                  disabled={submitting}
                   onClick={() => onChange(item.id, -1)}
                 >
                   <Minus size={15} aria-hidden="true" />
@@ -39,7 +40,7 @@ export default function Cart({ summary, cartRef, onChange, onPlaceOrder, storage
                   type="button"
                   aria-label={`Increase quantity of ${item.name}`}
                   onClick={() => onChange(item.id, 1)}
-                  disabled={item.quantity >= MAX_QUANTITY}
+                  disabled={submitting || item.quantity >= MAX_QUANTITY}
                 >
                   <Plus size={15} aria-hidden="true" />
                 </button>
@@ -61,14 +62,15 @@ export default function Cart({ summary, cartRef, onChange, onPlaceOrder, storage
       <button
         className="button w-full justify-between disabled:opacity-[0.55]"
         type="button"
-        disabled={!itemCount}
+        disabled={checkoutDisabled}
         onClick={onPlaceOrder}
       >
-        Place demo order <ArrowRight size={17} aria-hidden="true" />
+        {checkoutLabel} <ArrowRight size={17} aria-hidden="true" />
       </button>
+      {error && <p role="alert" className="mt-2 text-sm text-brand">{error}</p>}
       {!storageAvailable && (
         <p role="status" className="text-[0.82rem] leading-[1.4] text-muted">
-          Browser storage is unavailable. Keep this page open to retain your cart and order.
+          Browser storage is unavailable. Keep this page open to retain your cart.
         </p>
       )}
     </section>
