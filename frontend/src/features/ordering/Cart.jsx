@@ -1,11 +1,50 @@
-import { ArrowRight, Minus, Plus, ShoppingBag } from 'lucide-react';
+import { Minus, Plus, ShoppingBag } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { formatPrice } from '../../lib/format.js';
 import { MAX_QUANTITY } from '../../lib/cart.js';
+import { dishPath } from '../../lib/menu.js';
+import ModifierList from './ModifierList.jsx';
 
 const quantityButton = 'inline-grid min-h-[44px] w-[44px] cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-ink enabled:hover:bg-paper disabled:cursor-default disabled:opacity-[0.55]';
 
-export default function Cart({ summary, menu, soldOutItems, canRetry, onRemoveSoldOut, onChange, onPlaceOrder, storageAvailable, submitting, checkoutLabel, checkoutDisabled, error, pickupOptions }) {
-  const { items, itemCount, totalCents } = summary;
+function EditOptionsLink({ itemId, lineKey, label }) {
+  return <Link className="text-link min-h-11 text-sm" to={`${dishPath(itemId)}/customize`} state={{ editKey: lineKey }} aria-label={`Edit options for ${label}`}>Edit options</Link>;
+}
+
+function CartLine({ item, onChange, submitting }) {
+  const label = item.modifiers.length ? `${item.name} with ${item.modifiers.map(({ optionLabel }) => optionLabel).join(', ')}` : item.name;
+
+  return (
+    <li className="grid gap-[0.4rem] py-[0.7rem]">
+      <div className="flex justify-between gap-3 text-[0.93rem] font-[650] tabular-nums">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <p>{item.name}</p>
+          <ModifierList modifiers={item.modifiers} />
+        </div>
+        <strong>{formatPrice(item.lineTotalCents)}</strong>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center rounded-full border border-rule text-[0.85rem] font-bold tabular-nums">
+          <button className={quantityButton} type="button" aria-label={`Decrease quantity of ${label}`} disabled={submitting}
+            onClick={() => onChange(item.lineKey, -1)}>
+            <Minus size={15} aria-hidden="true" />
+          </button>
+          <span className="min-w-6 text-center">{item.quantity}</span>
+          <button className={quantityButton} type="button" aria-label={`Increase quantity of ${label}`} disabled={submitting || item.quantity >= MAX_QUANTITY}
+            onClick={() => onChange(item.lineKey, 1)}>
+            <Plus size={15} aria-hidden="true" />
+          </button>
+        </div>
+        {item.modifierGroups?.length > 0 && !submitting && <EditOptionsLink itemId={item.id} lineKey={item.lineKey} label={label} />}
+      </div>
+    </li>
+  );
+}
+
+export default function Cart({ summary, menu, canRetry, onChange, storageAvailable, submitting, children }) {
+  const { items, unavailableItems, itemCount, totalCents } = summary;
+  const blocked = menu.status === 'ready' ? unavailableItems : [];
+  const onlySoldOut = blocked.every(({ reason }) => reason === 'Sold out');
 
   return (
     <section className="min-w-0 rounded-xl border border-rule bg-[#fffdf7] p-[clamp(1rem,2.2vw,1.5rem)]" aria-labelledby="cart-heading">
@@ -17,54 +56,29 @@ export default function Cart({ summary, menu, soldOutItems, canRetry, onRemoveSo
 
       {items.length ? (
         <ul className="my-2 list-none divide-y divide-rule" role="list">
-          {items.map((item) => (
-            <li key={item.id} className="grid gap-[0.4rem] py-[0.7rem]">
-              <div className="flex justify-between gap-3 text-[0.93rem] font-[650] tabular-nums">
-                <span>{item.name}</span>
-                <strong>{formatPrice(item.lineTotalCents)}</strong>
-              </div>
-              <div className="flex items-center justify-self-start rounded-full border border-rule text-[0.85rem] font-bold tabular-nums">
-                <button
-                  className={quantityButton}
-                  type="button"
-                  aria-label={`Decrease quantity of ${item.name}`}
-                  disabled={submitting}
-                  onClick={() => onChange(item.id, -1)}
-                >
-                  <Minus size={15} aria-hidden="true" />
-                </button>
-                <span className="min-w-6 text-center">{item.quantity}</span>
-                <button
-                  className={quantityButton}
-                  type="button"
-                  aria-label={`Increase quantity of ${item.name}`}
-                  onClick={() => onChange(item.id, 1)}
-                  disabled={submitting || item.quantity >= MAX_QUANTITY}
-                >
-                  <Plus size={15} aria-hidden="true" />
-                </button>
-              </div>
-            </li>
-          ))}
+          {items.map((item) => <CartLine key={item.lineKey} item={item} onChange={onChange} submitting={submitting} />)}
         </ul>
-      ) : menu.status === 'ready' && !soldOutItems.length && (
+      ) : menu.status === 'ready' && !blocked.length && (
         <div className="grid min-h-28 place-content-center justify-items-center gap-2 text-center text-[0.9rem] text-muted">
           <ShoppingBag size={23} aria-hidden="true" />
           <p>Add a dish to start your order.</p>
         </div>
       )}
 
-      {soldOutItems.length > 0 && (
+      {blocked.length > 0 && (
         <div className="my-3 grid gap-2">
-          <p className="text-sm text-brand">{canRetry ? 'Retry checkout to check your original order.' : 'Remove sold-out items to continue to checkout.'}</p>
-          <ul className="grid gap-2" aria-label="Sold-out cart items" role="list">
-            {soldOutItems.map((item) => (
-              <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rule bg-paper px-3 py-1" key={item.id}>
+          <p className="text-sm text-brand">{canRetry ? 'Retry checkout to check your original order.' : `Remove ${onlySoldOut ? 'sold-out' : 'unavailable'} items to continue to checkout.`}</p>
+          <ul className="grid gap-2" aria-label={onlySoldOut ? 'Sold-out cart items' : 'Unavailable cart items'} role="list">
+            {blocked.map((item) => (
+              <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rule bg-paper px-3 py-1" key={item.lineKey}>
                 <div className="min-w-0 [overflow-wrap:anywhere]">
                   <p className="font-bold">{item.name}</p>
-                  <p className="mt-0.5 text-sm text-brand">Sold out</p>
+                  <p className="mt-0.5 text-sm text-brand">{item.reason}</p>
                 </div>
-                <button className="text-link min-h-11 cursor-pointer disabled:opacity-50" type="button" aria-label={`Remove ${item.name}`} disabled={submitting} onClick={() => onRemoveSoldOut(item.id)}>Remove</button>
+                <div className="flex flex-wrap gap-2">
+                  {item.canEditOptions && !submitting && <EditOptionsLink itemId={item.itemId} lineKey={item.lineKey} label={item.name} />}
+                  <button className="text-link min-h-11 cursor-pointer disabled:opacity-50" type="button" aria-label={`Remove ${item.name}`} disabled={submitting} onClick={() => onChange(item.lineKey, -item.quantity)}>Remove</button>
+                </div>
               </li>
             ))}
           </ul>
@@ -83,16 +97,7 @@ export default function Cart({ summary, menu, soldOutItems, canRetry, onRemoveSo
         <dt>Total</dt>
         <dd>{formatPrice(totalCents)}</dd>
       </dl>
-      {pickupOptions}
-      <button
-        className="button w-full justify-between disabled:opacity-[0.55]"
-        type="button"
-        disabled={checkoutDisabled}
-        onClick={onPlaceOrder}
-      >
-        {checkoutLabel} <ArrowRight size={17} aria-hidden="true" />
-      </button>
-      {error && <p role="alert" className="mt-2 text-sm text-brand">{error}</p>}
+      {children}
       {!storageAvailable && (
         <p role="status" className="text-[0.82rem] leading-[1.4] text-muted">
           Browser storage is unavailable. Keep this page open to retain your cart.

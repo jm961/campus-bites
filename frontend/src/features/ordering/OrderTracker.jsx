@@ -16,8 +16,10 @@ export default function OrderTracker({ order, error, refresh }) {
       {error && <p className="mt-3 text-sm text-brand" role="alert">{error}</p>}
       {!order && !error && <p className="mt-3 text-sm text-muted" role="status">Loading order…</p>}
       {order && <>
-      <p className="my-[0.85rem] text-[1rem] font-[750] text-brand" role="status">{orderStatusSteps[activeStep]?.message}</p>
-      <ol className="relative grid grid-cols-3 list-none before:absolute before:inset-x-[16%] before:top-[0.77rem] before:border-t before:border-rule before:content-['']" role="list">
+      <p className="my-[0.85rem] text-[1rem] font-[750] text-brand" role="status">
+        {order.status === 'cancelled' ? 'Order cancelled' : orderStatusSteps[activeStep]?.message}
+      </p>
+      {activeStep >= 0 && <ol className="relative grid grid-cols-4 list-none before:absolute before:inset-x-[12.5%] before:top-[0.77rem] before:border-t before:border-rule before:content-['']" role="list">
         {orderStatusSteps.map(({ key, label }, index) => {
           const isCurrent = index === activeStep;
           const isComplete = index < activeStep;
@@ -36,7 +38,7 @@ export default function OrderTracker({ order, error, refresh }) {
             </li>
           );
         })}
-      </ol>
+      </ol>}
       </>}
       <button className="text-link mt-3 min-h-11 text-sm" type="button" onClick={refresh}>Refresh status</button>
     </section>

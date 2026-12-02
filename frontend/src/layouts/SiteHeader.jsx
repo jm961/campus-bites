@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRight, ChevronRight, CircleHelp, Heart, Menu, ShoppingBag, X } from 'lucide-react'
+import { ArrowRight, ChevronRight, CircleHelp, Heart, Leaf, Menu, ShoppingBag, Utensils, X } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import AccountNavigation from '../features/auth/AccountNavigation.jsx'
 import { useOrderingFlow } from '../features/ordering/OrderingProvider.jsx'
 import { publicNavigation } from './publicNavigation.js'
 import Wordmark from './Wordmark.jsx'
 
-const shortcutIcons = { '/cart': ShoppingBag, '/favorites': Heart, '/faq': CircleHelp }
-const navigation = publicNavigation.filter(({ path }) => path !== '/order' && !shortcutIcons[path])
+const shortcutIcons = { '/cart': ShoppingBag, '/favorites': Heart, '/faq': CircleHelp, '/meal-builder': Utensils, '/nutrition': Leaf }
+const navigation = publicNavigation.filter(({ path }) => path !== '/order' && path !== '/checkout' && !shortcutIcons[path])
 const shortcuts = publicNavigation.filter(({ path }) => shortcutIcons[path])
 const desktopMedia = '(min-width: 1040px)'
 const iconButton = 'inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-[0.48rem] border border-ink text-ink hover:bg-ink hover:text-paper'

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../../lib/api.js';
-import { checkoutItems, getCartSummary, updateCart } from '../../lib/cart.js';
+import { addMealToCart, checkoutItems, getCartSummary, replaceCartLine, updateCart } from '../../lib/cart.js';
+import { checkoutExtras } from '../../lib/checkout.js';
 import { loadDraft, saveDraft } from '../../lib/storage.js';
 
 export function useOrdering(menu, refreshMenu) {
@@ -24,10 +25,32 @@ export function useOrdering(menu, refreshMenu) {
     });
   }
 
-  function changePickupAt(pickupAt) {
+  function addMeal(itemIds) {
+    if (submittingRef.current || addMealToCart(draft.cart, itemIds) === draft.cart) return false;
+    setError(null);
+    setDraft((current) => {
+      const cart = addMealToCart(current.cart, itemIds);
+      return cart === current.cart ? current : { ...current, cart, attempt: null };
+    });
+    return true;
+  }
+
+  function changeConfiguration(previousKey, nextKey) {
+    if (submittingRef.current || !Object.hasOwn(draft.cart, previousKey)) return false;
+    if (previousKey === nextKey) return true;
+    if (replaceCartLine(draft.cart, previousKey, nextKey) === draft.cart) return false;
+    setError(null);
+    setDraft((current) => {
+      const cart = replaceCartLine(current.cart, previousKey, nextKey);
+      return cart === current.cart ? current : { ...current, cart, attempt: null };
+    });
+    return true;
+  }
+
+  function changeCheckoutField(field, value) {
     if (submittingRef.current) return;
     setError(null);
-    setDraft((current) => current.pickupAt === pickupAt ? current : { ...current, pickupAt, attempt: null });
+    setDraft((current) => current[field] === value ? current : { ...current, [field]: value, attempt: null });
   }
 
   async function placeOrder(userId) {
@@ -36,7 +59,9 @@ export function useOrdering(menu, refreshMenu) {
     const items = existingAttempt?.items ?? checkoutItems(summary);
     if (!items.length) return null;
 
-    const attempt = existingAttempt ?? { requestId: crypto.randomUUID(), items, userId, pickupAt: draft.pickupAt };
+    const attempt = existingAttempt ?? {
+      requestId: crypto.randomUUID(), items, userId, pickupAt: draft.pickupAt, ...checkoutExtras(draft),
+    };
     const pendingDraft = { ...draft, attempt };
     submittingRef.current = true;
     setSubmitting(true);
@@ -52,6 +77,7 @@ export function useOrdering(menu, refreshMenu) {
           requestId: attempt.requestId,
           items: attempt.items,
           ...(attempt.pickupAt ? { pickupAt: attempt.pickupAt } : {}),
+          ...checkoutExtras(attempt),
         },
       });
       setDraft({ cart: {}, pickupAt: null, attempt: null });
@@ -65,6 +91,9 @@ export function useOrdering(menu, refreshMenu) {
       if (problem.code === 'PICKUP_SLOT_UNAVAILABLE') {
         setDraft((current) => ({ ...current, pickupAt: null, attempt: null }));
       }
+      if (['ORDERING_PAUSED', 'MEAL_PLAN_INELIGIBLE', 'MEAL_PLAN_EXHAUSTED'].includes(problem.code)) {
+        setDraft((current) => ({ ...current, attempt: null }));
+      }
       return null;
     } finally {
       submittingRef.current = false;
@@ -73,7 +102,10 @@ export function useOrdering(menu, refreshMenu) {
   }
 
   return {
-    cart: draft.cart, pickupAt: draft.pickupAt, summary, storageAvailable, submitting, error,
-    retryUserId: draft.attempt?.userId, changeQuantity, changePickupAt, placeOrder,
+    cart: draft.cart, pickupAt: draft.pickupAt, note: draft.note ?? '', paymentMethod: draft.paymentMethod ?? 'demo',
+    summary, storageAvailable, submitting, error, retryUserId: draft.attempt?.userId, changeQuantity, changeConfiguration, addMeal, placeOrder,
+    changePickupAt: (value) => changeCheckoutField('pickupAt', value),
+    changeNote: (value) => changeCheckoutField('note', value),
+    changePaymentMethod: (value) => changeCheckoutField('paymentMethod', value),
   };
 }

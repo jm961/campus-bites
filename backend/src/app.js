@@ -6,8 +6,14 @@ import { rateLimit as createRateLimiter } from 'express-rate-limit';
 import helmet from 'helmet';
 import { createAuth } from './auth/index.js';
 import { handleError, HttpError } from './errors.js';
+import { createFulfillmentRouter } from './fulfillment/routes.js';
+import { createGroupsRouter } from './groups/routes.js';
+import { createMealPlanRouter } from './meal-plan/routes.js';
 import { createMenuRouter } from './menu/routes.js';
 import { createOrdersRouter } from './orders/routes.js';
+import { createReportsRouter } from './reports/routes.js';
+import { createStudentRouter } from './student/routes.js';
+import { createSupportRouter } from './support/routes.js';
 
 const readMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -50,8 +56,10 @@ export function createApp({ db, allowedOrigins, cookieSecure, trustProxy = false
   }) : null;
   const { router, requireAuth, requireAdmin } = createAuth({ db, cookieSecure, credentialLimiter });
   app.use('/api/auth', router);
-  app.use('/api', createMenuRouter({ db, requireAuth, requireAdmin }));
-  app.use('/api', createOrdersRouter({ db, requireAuth, requireAdmin }));
+  const services = { db, requireAuth, requireAdmin };
+  const featureRouters = [createMenuRouter, createOrdersRouter, createFulfillmentRouter, createGroupsRouter,
+    createMealPlanRouter, createReportsRouter, createStudentRouter, createSupportRouter];
+  app.use('/api', ...featureRouters.map((createRouter) => createRouter(services)));
   app.use((_request, _response, next) => next(new HttpError(404, 'NOT_FOUND', 'API route not found.')));
   app.use(handleError);
 

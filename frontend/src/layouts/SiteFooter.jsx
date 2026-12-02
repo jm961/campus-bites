@@ -3,6 +3,7 @@ import { MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { PICKUP_LOCATION } from '../data/cafe.js'
 import { useAuth } from '../features/auth/AuthProvider.jsx'
+import { customerLinks } from '../features/auth/customerLinks.js'
 import { publicNavigation } from './publicNavigation.js'
 import SocialShareIcon from './SocialShareIcon.jsx'
 import Wordmark from './Wordmark.jsx'
@@ -68,7 +69,12 @@ function FooterAccount() {
       {!loading && (
         <ul role="list">
           {user ? (
-            <li><Link className={plainLink} to={user.role === 'admin' ? '/admin' : '/my-orders'}>{user.role === 'admin' ? 'Staff' : 'My orders'}</Link></li>
+            user.role === 'admin' ? <li><Link className={plainLink} to="/admin">Staff</Link></li> : (
+              <>
+                <li><Link className={plainLink} to="/account">Student account</Link></li>
+                {customerLinks.map(({ label, path }) => <li key={path}><Link className={plainLink} to={path}>{label}</Link></li>)}
+              </>
+            )
           ) : (
             <>
               <li><Link className={plainLink} to="/login">Sign in</Link></li>

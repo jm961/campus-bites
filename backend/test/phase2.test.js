@@ -143,6 +143,144 @@ test('signup normalizes credentials and only creates customers', async () => {
   assertError(await client.request('/auth/signup', { method: 'POST', body: input }), 409, 'EMAIL_IN_USE');
 });
 
+test('checkout stores two configurations of one dish with server prices and retry-safe notes', async () => {
+  const { client } = await customer('Configured Lunch');
+  const burger = { itemId: 'smash-burger', quantity: 1, expectedPriceCents: 1090 };
+  const missing = await client.request('/orders', { method: 'POST', body: checkout(burger) });
+  assert.equal(missing.status, 409);
+
+  const extraCheese = {
+    ...burger,
+    expectedPriceCents: 1190,
+    modifiers: [{ groupId: 'sauce', optionId: 'house-sauce' }, { groupId: 'extras', optionId: 'extra-cheese' }],
+  };
+  const plain = { ...burger, modifiers: [{ groupId: 'sauce', optionId: 'no-sauce' }] };
+  const body = { ...checkout(extraCheese, plain), note: 'Two separate bags, please.' };
+  const placed = await client.request('/orders', { method: 'POST', body });
+  assert.equal(placed.status, 201, placed.body.error?.message);
+  const { order } = placed.body;
+  assert.equal(order.totalCents, 2280);
+  assert.equal(order.note, body.note);
+  assert.equal(order.items.length, 2);
+  assert.ok(order.items.some(({ modifiers }) => modifiers.some(({ optionLabel }) => optionLabel === 'Extra cheese')));
+  const retry = await client.request('/orders', { method: 'POST', body });
+  assert.equal(retry.status, 200);
+  assert.equal(retry.body.order.id, order.id);
+  assertError(await client.request('/orders', { method: 'POST', body: { ...body, note: 'Different notes.' } }), 409, 'REQUEST_CONFLICT');
+});
+
+test('pickup codes are scoped to the customer and handoff requires ready status and the correct code', async () => {
+  const { client } = await customer('Counter Pickup');
+  const visitor = (await customer()).client;
+  const staff = await admin();
+  const placed = await client.request('/orders', { method: 'POST', body: checkout(wrap) });
+  assert.equal(placed.status, 201, placed.body.error?.message);
+  const { id } = placed.body.order;
+  const path = `/orders/${id}`;
+  const status = `/admin${path}/status`;
+  const handoff = `/admin${path}/handoff`;
+
+  assertError(await visitor.request(`${path}/pickup-pass`), 404, 'ORDER_NOT_FOUND');
+  const { pickupCode } = (await client.request(`${path}/pickup-pass`)).body.pass;
+  assert.match(pickupCode, /^[0-9A-F]{6}$/);
+  assertError(await staff.request(handoff, { method: 'POST', body: { code: pickupCode } }), 409, 'ORDER_NOT_READY');
+  assert.equal((await staff.request(status, { method: 'PATCH', body: { status: 'preparing' } })).status, 200);
+  assert.equal((await staff.request(status, { method: 'PATCH', body: { status: 'ready' } })).status, 200);
+  const checkedIn = await client.request(`${path}/check-in`, { method: 'POST' });
+  assert.ok(checkedIn.body.pass.checkedInAt);
+
+  const wrongCode = pickupCode === '000000' ? 'FFFFFF' : '000000';
+  assertError(await staff.request(handoff, { method: 'POST', body: { code: wrongCode } }), 409, 'PICKUP_CODE_INCORRECT');
+  const result = await staff.request(handoff, { method: 'POST', body: { code: pickupCode } });
+  assert.equal(result.body.order.status, 'collected');
+  assert.ok(result.body.order.collectedAt);
+  assertError(await staff.request(handoff, { method: 'POST', body: { code: pickupCode } }), 409, 'ORDER_ALREADY_COLLECTED');
+
+  const inbox = (await client.request('/notifications')).body;
+  const ready = inbox.notifications.find((entry) => entry.orderId === id && entry.kind === 'ready');
+  assert.ok(ready);
+  assertError(await visitor.request(`/notifications/${ready.id}/read`, { method: 'PATCH' }), 404, 'NOTIFICATION_NOT_FOUND');
+  const read = await client.request(`/notifications/${ready.id}/read`, { method: 'PATCH' });
+  assert.ok(read.body.notification.readAt);
+});
+
+test('a customer owns their account preferences and order issues while staff can reply and see reports', async () => {
+  const { client } = await customer('Account Owner');
+  const other = (await customer()).client;
+  const staff = await admin();
+  const update = await client.request('/account', { method: 'PATCH', body: { name: 'Updated Student', receiveOrderUpdates: false } });
+  assert.equal(update.body.profile.name, 'Updated Student');
+  assert.equal((await client.request('/account')).body.profile.receiveOrderUpdates, false);
+  assert.equal((await client.request('/auth/session')).body.user.name, 'Updated Student');
+  assertError(await client.request('/admin/reports'), 403, 'FORBIDDEN');
+
+  const placed = await client.request('/orders', { method: 'POST', body: checkout(wrap) });
+  assert.equal(placed.status, 201, placed.body.error?.message);
+  assert.equal((await client.request('/notifications')).body.unreadCount, 0);
+  const orderId = placed.body.order.id;
+  const issue = { orderId, issue: 'wrong-item', message: 'The order needs a correction.' };
+  assertError(await other.request('/support', { method: 'POST', body: issue }), 404, 'ORDER_NOT_FOUND');
+  const opened = await client.request('/support', { method: 'POST', body: issue });
+  assert.equal(opened.status, 201, opened.body.error?.message);
+  assertError(await client.request('/support', { method: 'POST', body: issue }), 409, 'TICKET_EXISTS');
+  const resolvePath = `/admin/support/${opened.body.ticket.id}/resolve`;
+  const reply = 'The café reviewed the item.';
+  assertError(await other.request(resolvePath, { method: 'PATCH', body: { reply } }), 403, 'FORBIDDEN');
+  assert.equal((await staff.request(resolvePath, { method: 'PATCH', body: { reply } })).status, 200);
+  assert.equal((await client.request('/support')).body.tickets[0].reply, reply);
+  assert.deepEqual((await other.request('/support')).body.tickets, []);
+  const { stats } = (await staff.request('/admin/reports?days=7')).body;
+  assert.ok(stats.orderCount >= 1 && stats.orderedValueCents >= 950);
+});
+
+test('the host submits one group receipt from member-owned lines and a scheduled pickup', async () => {
+  const host = (await customer('Lunch Host')).client;
+  const guest = (await customer('Lunch Guest')).client;
+  const created = await host.request('/group-orders', { method: 'POST', body: { name: 'Study lunch' } });
+  assert.equal(created.status, 201, created.body.error?.message);
+  const { inviteCode } = created.body.group;
+  assert.match(inviteCode, /^[A-Za-z0-9_-]{22}$/);
+  const path = `/group-orders/${inviteCode}`;
+  assertError(await guest.request(path), 403, 'GROUP_MEMBERSHIP_REQUIRED');
+  assert.equal((await guest.request('/group-orders/join', { method: 'POST', body: { inviteCode } })).status, 200);
+  assert.equal((await host.request(`${path}/items/chicken-wrap`, { method: 'PUT', body: { quantity: 1 } })).status, 200);
+  assert.equal((await guest.request(`${path}/items/mint-lemonade`, { method: 'PUT', body: { quantity: 1 } })).status, 200);
+  const { group } = (await host.request(path)).body;
+  assert.equal(group.memberCount, 2);
+  assert.equal(group.totalCents, 1300);
+
+  const { slots } = (await host.request('/pickup-slots')).body;
+  const body = { requestId: randomUUID(), pickupAt: slots.at(-2), items: group.checkoutItems };
+  assert.equal((await guest.request(`${path}/checkout`, { method: 'POST', body })).status, 403);
+  const results = await Promise.all([host, host].map((actor) => actor.request(`${path}/checkout`, { method: 'POST', body })));
+  assert.deepEqual(results.map((entry) => entry.status).sort(), [200, 201]);
+  assert.equal(results[0].body.order.id, results[1].body.order.id);
+  assert.equal(results[0].body.order.pickupAt, body.pickupAt);
+  assert.equal((await guest.request(path)).body.group.status, 'placed');
+});
+
+test('meal swipes debit once on checkout and refund once on received-order cancellation', async () => {
+  const { client } = await customer('Meal Plan Student');
+  const before = await client.request('/meal-plan');
+  assert.equal(before.body.balance, 5);
+  const ineligible = { ...checkout(wrap), paymentMethod: 'meal_swipe' };
+  assertError(await client.request('/orders', { method: 'POST', body: ineligible }), 409, 'MEAL_PLAN_INELIGIBLE');
+  const body = { ...checkout(wrap, { itemId: 'zaatar-fries', quantity: 1, expectedPriceCents: 390 }, lemonade), paymentMethod: 'meal_swipe' };
+  const placed = await client.request('/orders', { method: 'POST', body });
+  assert.equal(placed.status, 201, placed.body.error?.message);
+  assert.equal((await client.request('/orders', { method: 'POST', body })).body.order.id, placed.body.order.id);
+  const debited = (await client.request('/meal-plan')).body;
+  assert.equal(debited.balance, 4);
+  assert.equal(debited.ledger.length, 1);
+  const cancelPath = `/orders/${placed.body.order.id}/cancel`;
+  assert.equal((await client.request(cancelPath, { method: 'POST' })).body.pass.status, 'cancelled');
+  assert.equal((await client.request(cancelPath, { method: 'POST' })).body.pass.status, 'cancelled');
+  const refunded = (await client.request('/meal-plan')).body;
+  assert.equal(refunded.balance, 5);
+  assert.equal(refunded.ledger.length, 1);
+  assert.ok(refunded.ledger[0].refundedAt);
+});
+
 test('rejects invalid credentials and expired or revoked sessions', async () => {
   const { client, credentials, user } = await customer();
   assertError(await client.request('/auth/login', {
@@ -206,7 +344,7 @@ test('administrators can create, read, update, and delete menu items', async () 
   const input = menuItem('crud-test-dish', 'Menu CRUD Test Dish');
   const created = await staff.request('/admin/menu', { method: 'POST', body: input });
   assert.equal(created.status, 201);
-  assert.deepEqual(created.body.item, { ...input, featuredOrder: null, imageKey: null, isAvailable: true });
+  assert.deepEqual(created.body.item, { ...input, featuredOrder: null, imageKey: null, isAvailable: true, modifierGroups: [], nutrition: null });
   assertError(await staff.request('/admin/menu', { method: 'POST', body: input }), 409, 'MENU_ITEM_EXISTS');
 
   const menu = await publicClient.request('/menu', { origin: null });
@@ -421,4 +559,52 @@ test('invalid pickup selections cannot create an order and ASAP preserves the pr
   const replay = await client.request('/orders', { method: 'POST', body: { ...draft, pickupAt: null } });
   assert.equal(replay.status, 200);
   assert.deepEqual(replay.body, created.body);
+});
+
+test('pickup capacity is atomic across customers and cancellation releases the slot', async ({ mock }) => {
+  const staff = await admin();
+  const customers = [(await customer()).client, (await customer()).client];
+  const publicClient = makeClient();
+  const settingsPath = '/admin/pickup-settings';
+  const original = (await staff.request(settingsPath)).body.settings;
+  const configure = (patch) => staff.request(settingsPath, { method: 'PATCH', body: patch });
+  mock.method(Date, 'now', () => Date.parse('2035-12-03T08:30:00.000Z'));
+
+  try {
+    assertError(await customers[0].request(settingsPath, { method: 'PATCH', body: { capacity: 1 } }), 403, 'FORBIDDEN');
+    assert.equal((await configure({ capacity: 1 })).body.settings.capacity, 1);
+    const slotResponse = await publicClient.request('/pickup-slots', { origin: null });
+    const [pickupAt] = slotResponse.body.slots;
+    assert.ok(pickupAt);
+
+    const drafts = customers.map(() => ({ ...checkout(wrap), pickupAt }));
+    const orders = await Promise.all(customers.map((client, index) => (
+      client.request('/orders', { method: 'POST', body: drafts[index] })
+    )));
+    assert.deepEqual(orders.map(({ status }) => status).sort(), [201, 409]);
+    const successful = orders.findIndex(({ status }) => status === 201);
+    const unsuccessful = 1 - successful;
+    assertError(orders[unsuccessful], 409, 'PICKUP_SLOT_UNAVAILABLE');
+    assert.ok(!(await publicClient.request('/pickup-slots')).body.slots.includes(pickupAt));
+
+    assert.equal((await configure({ isPaused: true })).body.settings.isPaused, true);
+    assert.deepEqual((await publicClient.request('/pickup-slots')).body.slots, []);
+    assertError(await customers[unsuccessful].request('/orders', { method: 'POST', body: checkout(wrap) }), 409, 'ORDERING_PAUSED');
+    const retry = await customers[successful].request('/orders', { method: 'POST', body: drafts[successful] });
+    assert.equal(retry.status, 200);
+    assert.deepEqual(retry.body, orders[successful].body);
+
+    const cancelPath = `/orders/${retry.body.order.id}/cancel`;
+    assertError(await customers[unsuccessful].request(cancelPath, { method: 'POST' }), 404, 'ORDER_NOT_FOUND');
+    const cancelled = await customers[successful].request(cancelPath, { method: 'POST' });
+    assert.equal(cancelled.body.pass.status, 'cancelled');
+    assert.equal(cancelled.body.pass.pickupCode, null);
+    assert.deepEqual((await customers[successful].request(cancelPath, { method: 'POST' })).body, cancelled.body);
+
+    assert.equal((await configure({ isPaused: false })).body.settings.isPaused, false);
+    assert.equal((await publicClient.request('/pickup-slots')).body.slots[0], pickupAt);
+    assert.equal((await customers[unsuccessful].request('/orders', { method: 'POST', body: drafts[unsuccessful] })).status, 201);
+  } finally {
+    assert.equal((await configure(original)).status, 200);
+  }
 });

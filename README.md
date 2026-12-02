@@ -1,6 +1,6 @@
 # Campus Bites
 
-Campus Bites is a pickup ordering application for a fictional campus café. Customers can search the menu, open dish details, choose a pickup time, and view their receipts. Staff manage menu availability and advance pickup orders from received to preparing to ready.
+Campus Bites is a pickup ordering application for a fictional campus café. Customers can customize lunch, choose a pickup time, and check in with an order pass. They can order with a group or redeem a demo meal swipe. Staff manage the menu, kitchen preparation, pickup capacity, and handoff.
 
 [Source repository](https://github.com/jm961/campus-bites) · [Phase 1 report](docs/CSCI426-Phase-1-Report.pdf) · [Phase 2 report](docs/CSCI426-Phase-2-Report.pdf)
 
@@ -33,13 +33,13 @@ Open `http://localhost:5173`. The frontend reads `VITE_API_URL` from `frontend/.
 
 For a staff account, set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the ignored `backend/.env` file and run `npm --prefix backend run admin:create`. Use a unique password of at least 12 characters and remove these three setup variables once the account exists. Customer accounts use **Create an account** in the app.
 
-To demonstrate the workflow, choose a time in **Cart** and place a pickup order as a customer. Open **Staff** from a separate browser session to see the scheduled pickup, then move the order to **Preparing** and **Ready**. The customer can open the order from **My orders** to see its pickup time and receipt after a reload.
+To demonstrate the workflow, add a dish to **Cart** and choose a pickup time in **Checkout**. In a separate staff session, use **Kitchen board** to move the order to Preparing and Ready. The customer opens **Pickup pass** from the receipt and checks in. Staff verify the code and record collection at **Pickup desk**.
 
 ## Screenshots
 
-| Customer cart | Staff workspace | Mobile order details |
+| Customer checkout | Staff workspace | Mobile order details |
 | --- | --- | --- |
-| ![Customer cart with a scheduled pickup selected](docs/screenshots/phase2-checkout.png) | ![Staff menu availability and scheduled pickup queue](docs/screenshots/phase2-staff.png) | ![Mobile receipt with scheduled pickup, tracking, and reorder action](docs/screenshots/phase2-my-orders-mobile.png) |
+| ![Customer checkout with pickup options and order note](docs/screenshots/phase2-checkout.png) | ![Staff menu availability and scheduled pickup queue](docs/screenshots/phase2-staff.png) | ![Mobile receipt with scheduled pickup, tracking, and reorder action](docs/screenshots/phase2-my-orders-mobile.png) |
 
 | Mobile navigation | Mobile footer |
 | --- | --- |
@@ -53,28 +53,56 @@ To demonstrate the workflow, choose a time in **Cart** and place a pickup order 
 | --- | --- |
 | ![Live menu with search, sorting, and availability controls](docs/screenshots/phase2-menu-search.png) | ![Dish detail page with description, price, and availability](docs/screenshots/phase2-dish-details.png) |
 
+| Group cart | Meal plan | Pickup desk |
+| --- | --- | --- |
+| ![Members manage their own dishes. The host submits one scheduled pickup.](docs/screenshots/phase2-group-cart.png) | ![The plan displays demo swipes, eligible dishes, and redemption history.](docs/screenshots/phase2-meal-plan.png) | ![Staff verify the code and record collection.](docs/screenshots/phase2-pickup-desk.png) |
+
+| Staff reports | Customize dish | Kitchen board |
+| --- | --- | --- |
+| ![Staff review stored order totals, collection metrics, and popular dishes.](docs/screenshots/phase2-staff-reports.png) | ![Required choices and updated price](docs/screenshots/phase2-customize.png) | ![Orders moving through kitchen preparation](docs/screenshots/phase2-kitchen.png) |
+
+| Pickup pass | Meal builder |
+| --- | --- |
+| ![Customer pickup code and check-in](docs/screenshots/phase2-pickup-pass.png) | ![Combo selection by category](docs/screenshots/phase2-meal-builder.png) |
+
 ## Pages
 
-Phase 1 met the five-page minimum with Home, About, Features, Contact, and the dynamic Order page. Its pickup status was simulated in the browser. Phase 2 adds accounts, saved receipts, and staff-managed pickup status.
+Phase 1 met the five-page minimum with Home, About, Features, Contact, and the dynamic Order page. Its pickup status was simulated in the browser. Phase 2 adds persistent accounts, ordering, and staff fulfillment.
 
-The current app registers 14 route templates. Nine are public pages, two provide account entry, two are customer-only, and one is staff-only.
+The current app registers 30 route templates. Thirteen are public pages, two provide account entry, nine are customer-only, and six are staff-only. Checkout is a public entry point. Submitting an order requires a customer session.
 
 | Page | Route | Access | What you can do |
 | --- | --- | --- | --- |
 | Home | `#/` | Public | Preview the café menu and find the ordering page |
 | About | `#/about` | Public | Read about the campus pickup concept |
 | Features | `#/features` | Public | See how to build, place, and track a pickup order |
-| Contact | `#/contact` | Public | Find the sample café pickup location and hours |
-| Order | `#/order` | Public | Search the live menu, filter by category or availability, sort by name or price, and save favorites |
-| Dish details | `#/order/:itemId` | Public | See a dish description, price, and availability and add it to the cart |
-| Cart | `#/cart` | Public | Review quantities and totals, choose ASAP or scheduled pickup, and sign in to place an order |
+| Contact | `#/contact` | Public | Find the sample campus pickup location and hours |
+| Order | `#/order` | Public | Search, sort, and filter the live menu |
+| Dish details | `#/order/:itemId` | Public | Check the description, price, and availability |
+| Customize dish | `#/order/:itemId/customize` | Public | Choose a configuration and see its price |
+| Cart | `#/cart` | Public | Review dishes, quantities, and the current total |
+| Checkout | `#/checkout` | Public | Choose a pickup time and submit while signed in |
+| Meal builder | `#/meal-builder` | Public | Choose components for a lunch combo |
+| Ingredients and nutrition | `#/nutrition` | Public | Browse sample ingredients and nutrition information |
 | Favorites | `#/favorites` | Public | Browse dishes saved in this browser |
-| FAQ | `#/faq` | Public | Find answers about ordering, pickup, and accounts |
+| Pickup FAQ | `#/faq` | Public | Find answers about ordering and pickup |
 | Sign in | `#/login` | Account entry | Access an existing account |
 | Create account | `#/signup` | Account entry | Register a customer account |
-| My orders | `#/my-orders` | Customer | Browse recent orders and choose one to open |
-| Order details | `#/my-orders/:orderId` | Customer | View the receipt and pickup time, track status, and reorder at current prices |
-| Staff | `#/admin` | Staff | Manage menu availability, filter the queue by All, Active, or Ready, and update pickup orders |
+| My orders | `#/my-orders` | Customer | Browse and open your saved orders |
+| Order details | `#/my-orders/:orderId` | Customer | Review pickup status, receipt, and reorder options |
+| Pickup pass | `#/my-orders/:orderId/pickup` | Customer | Check in and view your pickup confirmation code |
+| Student account | `#/account` | Customer | Update your name and in-app order update preference |
+| Notifications | `#/notifications` | Customer | Read and manage your in-app order updates |
+| Group orders | `#/group-orders` | Customer | Create, join, or reopen a shared order |
+| Group cart | `#/group-orders/:inviteCode` | Customer | Contribute dishes and place one scheduled pickup as host |
+| Meal plan | `#/meal-plan` | Customer | View demo swipes, eligible dishes, and swipe history |
+| Order help | `#/support` | Customer | Submit or review a request about one of your orders |
+| Staff | `#/admin` | Staff | Open the staff menu and review pickup orders |
+| Kitchen board | `#/admin/kitchen` | Staff | Work the order queue and advance preparation |
+| Pickup desk | `#/admin/pickups` | Staff | Confirm the pickup code and record collection |
+| Edit menu item | `#/admin/menu/:itemId` | Staff | Edit the dish and its customization options |
+| Pickup settings | `#/admin/pickup-settings` | Staff | Set hours, slot capacity, lead time, and closures |
+| Staff reports | `#/admin/reports` | Staff | Review order totals, fulfillment, and support requests |
 
 ## Responsive navigation
 
@@ -82,11 +110,12 @@ On narrow screens, the menu drawer covers the viewport and preserves the page po
 
 The dark footer lists Order alongside the other storefront links. It shows the café pickup location and account links for guests, customers, or staff. The WhatsApp and Facebook logos link to sharing options for the published Campus Bites project page. The burger outline animates when the footer comes into view and stays static with reduced motion.
 
-## Pickup and availability
+## Campus dining workflows
 
-Cart offers **As soon as possible** and **Schedule pickup**. Scheduled pickups use 15-minute weekday slots from 11:00 through 14:45 Beirut time. The API offers slots within a seven-day window starting today and requires at least 30 minutes of lead time. Saved orders show the chosen pickup time in the customer receipt and staff queue.
-
-Staff can mark dishes sold out or restore availability. Customers can still view these dishes, and the API blocks sold-out items at checkout. Existing receipts keep the purchased names, quantities, and prices. A versioned migration adds the availability and pickup-time fields. [Migration](backend/drizzle/0002_menu_availability_pickup.sql)
+- **Checkout and pickup.** Choose ASAP or a scheduled pickup. Default slots are every 15 minutes on weekdays from 11:00 through 14:45 Beirut time, with a 30-minute lead and eight orders per slot. Staff can change hours, closures, capacity, and lead time or pause ordering. The API checks availability when an order is submitted.
+- **Handoff and updates.** Kitchen staff progress orders to Ready. Customers open a pickup pass and check in. Staff verify the code and record collection. Student account preferences control in-app order updates. Order Help records requests against the customer’s own orders.
+- **Groups and meal swipes.** A group has up to four people and a 24-hour invite. Each member changes their own dishes, and the host submits one scheduled pickup. A demo meal plan starts with five swipes. An eligible order contains one base main, one side, and one drink. Cancelling a received swipe order restores the swipe and keeps its original redemption in the ledger.
+- **Catalog and receipts.** Staff edit dishes and mark them sold out. Checkout validates current catalog prices and customizations. Stored receipts keep purchased names, prices, quantities, and modifier selections. The expanded workflows are stored through versioned migrations. [Workflow migration](backend/drizzle/0003_campus_dining_workflows.sql)
 
 ## How it works
 
@@ -107,9 +136,11 @@ npm --prefix frontend exec -- playwright install chromium
 npm --prefix frontend run test:e2e
 ```
 
-Use a local PostgreSQL test connection whose role can create databases. The API and browser runners create and clean up their own temporary databases. The browser runner starts an isolated backend fixture on port 3001 and the frontend preview on port 4175. Stop local servers on those ports before running it. Frontend unit tests cover the cart, menu search and sorting, browser storage, and reorder logic. Backend unit tests check Beirut pickup slots and booking boundaries. API tests cover authentication, permissions, CRUD, sold-out dishes, scheduled pickup, price conflicts, transaction rollback, retries, and receipts. Desktop and mobile browser tests exercise the real API and database. The navigation test covers public page links, the black **Order now** button, footer links, and keyboard operation of the mobile drawer at 320 px. It checks that opening the drawer leaves the main content in place.
+Use a local PostgreSQL test connection whose role can create databases. The API and browser runners create and clean up their own temporary databases. The browser runner starts an isolated backend fixture on port 3001 and the frontend preview on port 4175. Stop local servers on those ports before running it. Frontend unit tests cover the cart, menu search and sorting, browser storage, and reorder logic. Backend unit tests check Beirut pickup slots and booking boundaries. API tests cover authentication, roles, catalog changes, checkout retries, pickup capacity and handoff, groups, swipe redemptions, and receipts. Desktop and mobile browser tests exercise the real API and database. The navigation test covers public page links, the black **Order now** button, footer links, and keyboard operation of the mobile drawer at 320 px. It checks that opening the drawer leaves the main content in place.
 
 `npm --prefix frontend run build` writes the static build to `frontend/dist/`.
+
+Local verification passed 68 tests across 23 frontend unit, 7 backend unit, 18 PostgreSQL HTTP API, and 20 Playwright browser cases. The production build and database migration upgrade also passed.
 
 ## Deploy to GitHub Pages and Railway
 

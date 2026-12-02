@@ -1,6 +1,7 @@
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import OrderTracker from '../features/ordering/OrderTracker.jsx';
+import ModifierList from '../features/ordering/ModifierList.jsx';
 import PickupTime from '../features/ordering/PickupTime.jsx';
 import { useOrderingFlow } from '../features/ordering/OrderingProvider.jsx';
 import { useTrackedOrder } from '../features/ordering/useTrackedOrder.js';
@@ -21,7 +22,7 @@ export default function OrderDetails() {
 
   function handleReorder() {
     if (!reorder?.addedCount || submitting) return;
-    for (const { itemId, quantity } of reorder.additions) changeQuantity(itemId, quantity);
+    for (const { itemId, lineKey = itemId, quantity } of reorder.additions) changeQuantity(lineKey, quantity);
     navigate('/cart', { state: { reorder: { addedCount: reorder.addedCount, skippedCount: reorder.skippedCount } } });
   }
 
@@ -33,6 +34,12 @@ export default function OrderDetails() {
           <h1 className="page-title mb-2">Order details</h1>
           {order && <p className="text-sm font-bold text-muted tabular-nums">{orderReference(order.id)}</p>}
         </div>
+        {order && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Link className="button" to={`/my-orders/${orderId}/pickup`}>Pickup pass</Link>
+            <Link className="text-link min-h-11" to={`/support?order=${orderId}`}>Get order help</Link>
+          </div>
+        )}
       </header>
       <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <OrderTracker order={order} error={error} refresh={refresh} />
@@ -43,14 +50,21 @@ export default function OrderDetails() {
             <ul className="my-4 grid list-none gap-3 border-b border-rule pb-4" role="list">
               {order.items.map((item) => (
                 <li key={item.id} className="flex justify-between gap-2 tabular-nums [overflow-wrap:anywhere]">
-                  <span>{item.quantity}× {item.name}</span>
+                  <div className="min-w-0">
+                    <span>{item.quantity}× {item.name}</span>
+                    <ModifierList modifiers={item.modifiers} />
+                  </div>
                   <strong>{formatPrice(item.lineTotalCents)}</strong>
                 </li>
               ))}
             </ul>
             <dl className="flex justify-between gap-3 font-extrabold tabular-nums">
               <dt>Order total</dt>
-              <dd>{formatPrice(order.totalCents)}</dd>
+              <dd>{order.paymentMethod === 'meal_swipe' ? '1 meal swipe' : formatPrice(order.totalCents)}</dd>
+            </dl>
+            <dl className="mt-4 grid gap-2 text-sm">
+              <div className="flex justify-between gap-3"><dt>Payment</dt><dd>{order.paymentMethod === 'meal_swipe' ? 'Meal swipe' : 'Demo payment'}</dd></div>
+              {order.note && <div className="grid gap-1"><dt className="font-bold">Order note</dt><dd className="whitespace-pre-wrap text-muted [overflow-wrap:anywhere]">{order.note}</dd></div>}
             </dl>
             <div className="mt-5 grid justify-items-start gap-3 border-t border-rule pt-4">
               <button className="button" type="button" onClick={handleReorder} disabled={submitting || !reorder?.addedCount}>

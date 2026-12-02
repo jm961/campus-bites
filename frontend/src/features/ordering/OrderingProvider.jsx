@@ -4,7 +4,7 @@ import { useMenu } from './useMenu.js';
 import { useOrdering } from './useOrdering.js';
 
 const OrderingContext = createContext(null);
-const catalogPaths = new Set(['/', '/order', '/cart', '/favorites']);
+const catalogPaths = new Set(['/', '/order', '/cart', '/checkout', '/meal-builder', '/favorites']);
 
 export default function OrderingProvider({ children }) {
   const { pathname } = useLocation();

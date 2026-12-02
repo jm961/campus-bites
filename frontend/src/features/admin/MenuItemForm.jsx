@@ -27,7 +27,7 @@ function readMenuItem(form, editing) {
   }
 }
 
-export default function MenuItemForm({ item, onSave, onCancel }) {
+export default function MenuItemForm({ item, onSave, onCancel, labelledBy, children }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const headingRef = useRef(null)
@@ -55,13 +55,13 @@ export default function MenuItemForm({ item, onSave, onCancel }) {
   return (
     <form
       className="grid gap-4 rounded-xl border border-rule bg-[#fffdf7] p-4 sm:p-5"
-      aria-labelledby="menu-form-title"
+      aria-labelledby={labelledBy ?? 'menu-form-title'}
       aria-busy={saving}
       onSubmit={submit}
     >
-      <h3 id="menu-form-title" className="font-heading text-2xl font-bold" tabIndex={-1} ref={headingRef}>
+      {!labelledBy && <h3 id="menu-form-title" className="font-heading text-2xl font-bold" tabIndex={-1} ref={headingRef}>
         {editing ? 'Edit menu item' : 'New menu item'}
-      </h3>
+      </h3>}
       <label className={field}>
         Name
         <input className={input} name="name" defaultValue={item?.name ?? ''} maxLength={100} required />
@@ -119,6 +119,7 @@ export default function MenuItemForm({ item, onSave, onCancel }) {
           <input className={input} name="featuredOrder" type="number" min="1" max="100" step="1" defaultValue={item?.featuredOrder ?? ''} />
         </label>
       </div>
+      {children && <fieldset className="grid min-w-0 gap-4" disabled={saving}>{children}</fieldset>}
       <AdminError error={error} />
       <div className="flex flex-wrap items-center gap-3">
         <button className="button" type="submit" disabled={saving}>

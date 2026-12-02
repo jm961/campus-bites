@@ -33,6 +33,7 @@ export default function AccountNavigation({ onNavigate }) {
             <NavLink className={accountLink} to={accountPath} onClick={() => onNavigate?.(accountPath)}>
               {user.role === 'admin' ? 'Staff' : 'My orders'}
             </NavLink>
+            {user.role === 'customer' && <NavLink className={accountLink} to="/account" onClick={() => onNavigate?.('/account')}>Account</NavLink>}
             <button
               className={`${accountLink} cursor-pointer disabled:cursor-default disabled:opacity-60`}
               type="button"

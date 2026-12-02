@@ -5,6 +5,7 @@ import { MENU_CATEGORIES } from '../../data/menu.js';
 import { MAX_QUANTITY } from '../../lib/cart.js';
 import { formatPrice } from '../../lib/format.js';
 import { dishPath, isAvailableDish, menuSortOptions, selectMenuItems } from '../../lib/menu.js';
+import { requiresCustomization } from '../../lib/modifiers.js';
 import MenuImage from './MenuImage.jsx';
 
 const categories = ['All', ...MENU_CATEGORIES];
@@ -14,6 +15,7 @@ const photoClasses = 'aspect-[4/5] h-auto w-full rounded-[0.55rem] bg-[#eae2d1] 
 
 function MenuItem({ item, quantity, onChangeQuantity, prioritizeImage, submitting, actions, detailState }) {
   const available = isAvailableDish(item);
+  const canCustomize = available && item.modifierGroups?.length > 0;
 
   return (
     <li className="grid min-w-0 grid-cols-[minmax(5rem,34%)_minmax(0,1fr)] items-start gap-3 border-b border-rule pb-[0.85rem] min-[541px]:flex min-[541px]:flex-col min-[541px]:items-stretch">
@@ -31,7 +33,10 @@ function MenuItem({ item, quantity, onChangeQuantity, prioritizeImage, submittin
           <span>{formatPrice(item.priceCents)}</span>
           <div className="flex flex-wrap items-center gap-1">
             {actions}
-            <button
+            {canCustomize && <Link className={`${menuButton} border-brand text-brand no-underline hover:bg-brand hover:text-white`} to={`${dishPath(item.id)}/customize`} state={detailState} aria-label={`Customize ${item.name}`}>
+              Customize
+            </Link>}
+            {!requiresCustomization(item) || !available ? <button
               type="button"
               className={`${menuButton} border-brand text-brand enabled:hover:bg-brand enabled:hover:text-white disabled:cursor-default disabled:opacity-[0.55]`}
               aria-label={`Add ${item.name}`}
@@ -39,7 +44,7 @@ function MenuItem({ item, quantity, onChangeQuantity, prioritizeImage, submittin
               onClick={() => onChangeQuantity(item.id, 1)}
             >
               {available ? <><Plus size={16} aria-hidden="true" /> Add</> : 'Sold out'}
-            </button>
+            </button> : null}
           </div>
         </div>
       </div>

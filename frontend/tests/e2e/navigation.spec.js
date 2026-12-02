@@ -101,7 +101,10 @@ test('navigates the public pages with a stable mobile drawer and complete footer
     ['Features', '#/features'],
     ['Contact', '#/contact'],
     ['Order', '#/order'],
+    ['Build a lunch', '#/meal-builder'],
+    ['Nutrition', '#/nutrition'],
     ['Cart', '#/cart'],
+    ['Checkout', '#/checkout'],
     ['Favorites', '#/favorites'],
     ['FAQ', '#/faq'],
   ]) {

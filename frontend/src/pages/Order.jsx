@@ -1,4 +1,5 @@
-import { MapPin } from 'lucide-react';
+import { MapPin, Users, Utensils } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import Menu from '../features/ordering/Menu.jsx';
 import { useOrderingFlow } from '../features/ordering/OrderingProvider.jsx';
 
@@ -13,6 +14,11 @@ export default function Order({ itemActions }) {
           <MapPin size={19} className="shrink-0 text-brand" aria-hidden="true" /> Pickup at the campus café counter
         </p>
       </header>
+
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Link className="button" to="/meal-builder"><Utensils size={18} aria-hidden="true" /> Build a lunch</Link>
+        <Link className="text-link min-h-11" to="/group-orders"><Users size={17} aria-hidden="true" /> Group lunch</Link>
+      </div>
 
       <div className="mt-[clamp(1.25rem,3vw,2.25rem)]">
         <Menu

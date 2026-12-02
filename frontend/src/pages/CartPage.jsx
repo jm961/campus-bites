@@ -1,59 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthProvider.jsx';
 import Cart from '../features/ordering/Cart.jsx';
 import { useOrderingFlow } from '../features/ordering/OrderingProvider.jsx';
-import PickupOptions from '../features/ordering/PickupOptions.jsx';
-import { usePickupSlots } from '../features/ordering/usePickupSlots.js';
-import { isAvailableDish } from '../lib/menu.js';
 
 export default function CartPage() {
-  const { user, status } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const { state } = useLocation();
-  const { menu, cart, summary, pickupAt, storageAvailable, submitting, error, retryUserId, changeQuantity, changePickupAt, placeOrder } = useOrderingFlow();
-  const [scheduled, setScheduled] = useState(() => Boolean(pickupAt));
-  const active = useRef(false);
-  const pendingCheckout = !!user && retryUserId === user.id;
-  const canRetry = pendingCheckout && scheduled === Boolean(pickupAt);
-  const hasCheckout = summary.itemCount > 0 || pendingCheckout;
-  const pickupSlots = usePickupSlots(scheduled && hasCheckout);
-  const refreshPickupSlots = pickupSlots.refresh;
-  const invalidPickup = scheduled && (pickupSlots.status !== 'ready' || !pickupSlots.slots.includes(pickupAt));
-  const soldOutItems = menu.items.filter((item) => !isAvailableDish(item) && Object.hasOwn(cart, item.id));
+  const { menu, summary, storageAvailable, submitting, retryUserId, changeQuantity } = useOrderingFlow();
+  const canRetry = !!user && retryUserId === user.id;
   const reorder = state?.reorder;
-
-  useEffect(() => {
-    active.current = true;
-    return () => { active.current = false; };
-  }, []);
-
-  useEffect(() => {
-    if (error?.code === 'PICKUP_SLOT_UNAVAILABLE') refreshPickupSlots();
-  }, [error, refreshPickupSlots]);
-
-  function changePickupMode(nextScheduled) {
-    setScheduled(nextScheduled);
-    if (nextScheduled) refreshPickupSlots();
-    else changePickupAt(null);
-  }
-
-  async function handleCheckout() {
-    if (!user) {
-      navigate('/login', { state: { returnTo: '/cart' } });
-      return;
-    }
-    const order = await placeOrder(user.id);
-    if (order && active.current) navigate(`/my-orders/${order.id}`);
-  }
-
-  let checkoutLabel = user ? 'Place order' : 'Sign in to order';
-  if (canRetry) checkoutLabel = 'Retry checkout';
-  if (submitting) checkoutLabel = 'Placing order…';
-  if (user?.role === 'admin') checkoutLabel = 'Customer checkout';
-  const checkoutDisabled = submitting || status === 'loading' || user?.role === 'admin'
-    || (!canRetry && (menu.status !== 'ready' || !summary.itemCount || soldOutItems.length > 0 || invalidPickup));
+  const checkoutDisabled = submitting || user?.role === 'admin'
+    || (!canRetry && (menu.status !== 'ready' || !summary.itemCount || summary.unavailableItems.length > 0));
 
   return (
     <div className="site-container pt-[clamp(2rem,4.5vw,4.5rem)] pb-[clamp(3.5rem,7vw,6rem)] leading-[normal]">
@@ -75,28 +34,15 @@ export default function CartPage() {
         <Cart
           summary={summary}
           menu={menu}
-          soldOutItems={soldOutItems}
           canRetry={canRetry}
-          onRemoveSoldOut={(id) => changeQuantity(id, -cart[id])}
           onChange={changeQuantity}
-          onPlaceOrder={handleCheckout}
           storageAvailable={storageAvailable}
           submitting={submitting}
-          checkoutLabel={checkoutLabel}
-          checkoutDisabled={checkoutDisabled}
-          error={error?.message}
-          pickupOptions={hasCheckout && (
-            <PickupOptions
-              pickupAt={pickupAt}
-              scheduled={scheduled}
-              disabled={submitting}
-              canRetry={canRetry}
-              result={pickupSlots}
-              onModeChange={changePickupMode}
-              onPickupAtChange={changePickupAt}
-            />
-          )}
-        />
+        >
+          <button className="button w-full justify-between disabled:opacity-[0.55]" type="button" disabled={checkoutDisabled} onClick={() => navigate('/checkout')}>
+            Continue to checkout <ArrowRight size={17} aria-hidden="true" />
+          </button>
+        </Cart>
       </div>
     </div>
   );

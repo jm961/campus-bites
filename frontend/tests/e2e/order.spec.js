@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { apiOrigin, openMobileMenu, staff } from './fixtures.js';
+import { apiOrigin, openMobileMenu, signup, signInAsStaff } from './fixtures.js';
 
 const chickenWrap = 'Harissa Chicken Wrap';
 const lemonade = 'Mint Lemonade';
@@ -21,23 +21,6 @@ function receiptRegion(page) {
 async function openCart(page) {
   await page.getByRole('banner').getByRole('link', { name: 'Cart', exact: true }).click();
   await expect(page).toHaveURL(/#\/cart$/);
-}
-
-async function signup(page, name) {
-  await page.getByLabel('Name', { exact: true }).fill(name);
-  await page.getByLabel('Email', { exact: true }).fill(`playwright-${randomUUID()}@campus-bites.example`);
-  await page.getByLabel('Password', { exact: true }).fill('Playwright fixture customer only');
-  await page.getByRole('button', { name: 'Create an account', exact: true }).click();
-}
-
-async function signInAsStaff(page) {
-  await page.goto('./#/login');
-  await page.getByLabel('Email', { exact: true }).fill(staff.email);
-  await page.getByLabel('Password', { exact: true }).fill(staff.password);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Staff', level: 1 })).toBeVisible();
-  const footerAccount = page.getByRole('contentinfo').getByRole('navigation', { name: 'Footer account' });
-  await expect(footerAccount.getByRole('link', { name: 'Staff', exact: true })).toHaveAttribute('href', '#/admin');
 }
 
 async function openOrderHistory(page) {
@@ -63,7 +46,8 @@ test('schedules pickup, preserves the slot through registration, and sees staff 
   await page.goto('./#/order');
   await expect(page.getByRole('heading', { name: 'Order lunch', level: 1 })).toBeVisible();
   const cart = cartRegion(page);
-  const loginForOrder = cart.getByRole('button', { name: 'Sign in to order' });
+  const orderCheckout = page.getByRole('form', { name: 'Order checkout' });
+  const loginForOrder = orderCheckout.getByRole('button', { name: 'Sign in to order' });
   const headerCart = page.getByRole('banner').getByRole('link', { name: 'Cart', exact: true });
 
   await expect(cart).toHaveCount(0);
@@ -84,20 +68,21 @@ test('schedules pickup, preserves the slot through registration, and sees staff 
   await expect(total).toContainText('$22.50');
   await expect(cart.getByText(chickenWrap, { exact: true })).toBeVisible();
   await expect(cart.getByText(lemonade, { exact: true })).toBeVisible();
+  await cart.getByRole('button', { name: 'Continue to checkout', exact: true }).click();
   const pickupAt = await choosePickupSlot(page);
 
   await loginForOrder.click();
   await expect(page.getByRole('heading', { name: 'Sign in', level: 1 })).toBeVisible();
   await page.getByRole('main').getByRole('link', { name: 'Create an account', exact: true }).click();
   await signup(page, customerName);
-  await expect(page).toHaveURL(/#\/cart$/);
+  await expect(page).toHaveURL(/#\/checkout$/);
   await expect(page.getByRole('combobox', { name: 'Pickup time', exact: true })).toHaveValue(pickupAt);
   const footerAccount = page.getByRole('contentinfo').getByRole('navigation', { name: 'Footer account' });
   await expect(footerAccount.getByRole('link', { name: 'My orders', exact: true })).toHaveAttribute('href', '#/my-orders');
 
   const [response] = await Promise.all([
     page.waitForResponse((entry) => entry.url() === `${apiOrigin}/api/orders` && entry.request().method() === 'POST'),
-    cart.getByRole('button', { name: 'Place order' }).click(),
+    orderCheckout.getByRole('button', { name: 'Place order' }).click(),
   ]);
   expect(response.status()).toBe(201);
   expect(response.request().postDataJSON().pickupAt).toBe(pickupAt);
@@ -169,7 +154,8 @@ test('places an order with blocked cart storage and finds the saved receipt afte
   await page.getByRole('button', { name: `Add ${lemonade}`, exact: true }).click();
   await openCart(page);
   await expect(cart.getByRole('status').filter({ hasText: 'Browser storage is unavailable' })).toBeVisible();
-  await cart.getByRole('button', { name: 'Place order' }).click();
+  await cart.getByRole('button', { name: 'Continue to checkout', exact: true }).click();
+  await page.getByRole('form', { name: 'Order checkout' }).getByRole('button', { name: 'Place order' }).click();
 
   const receiptReference = await page.getByRole('main').getByText(orderReference).textContent();
   await openOrderHistory(page);
@@ -248,7 +234,7 @@ test('staff can create, edit, mark sold out, restore, and delete a dish', async 
   await expect(addedItem).toContainText('$5.25');
 
   await menu.getByRole('button', { name: `Edit ${name}`, exact: true }).click();
-  const edit = menu.getByRole('form', { name: 'Edit menu item' });
+  const edit = page.getByRole('form', { name: 'Edit menu item' });
   await edit.getByLabel('Name', { exact: true }).fill(updatedName);
   await edit.getByLabel('Price (USD)', { exact: true }).fill('6.50');
   await edit.getByRole('button', { name: 'Save changes' }).click();

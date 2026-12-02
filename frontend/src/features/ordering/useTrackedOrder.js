@@ -7,7 +7,7 @@ export function useTrackedOrder(orderId) {
   const refresh = useCallback(() => setVersion((current) => current + 1), []);
   const current = result?.orderId === orderId ? result : null;
   const order = current?.order;
-  const active = order?.status === 'received' || order?.status === 'preparing';
+  const active = order && ['received', 'preparing', 'ready'].includes(order.status);
 
   useEffect(() => {
     if (!orderId) return;

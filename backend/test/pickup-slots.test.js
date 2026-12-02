@@ -28,3 +28,22 @@ test('pickup availability covers seven Beirut calendar dates including today', (
     '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14',
   ]);
 });
+
+test('weekly hours, local closures, lead time, and pause determine bookable pickup slots', () => {
+  const now = Date.parse('2026-12-07T08:30:00.000Z');
+  const settings = {
+    isPaused: false,
+    leadMinutes: 45,
+    weeklyHours: [
+      { day: 1, opensAt: '11:00', closesAt: '11:45' },
+      { day: 2, opensAt: '11:00', closesAt: '12:00' },
+      { day: 6, opensAt: '13:30', closesAt: '14:00' },
+    ],
+    closedDates: ['2026-12-08'],
+  };
+  assert.deepEqual(getPickupSlots(now, settings).slots, [
+    '2026-12-07T09:15:00.000Z', '2026-12-07T09:30:00.000Z',
+    '2026-12-12T11:30:00.000Z', '2026-12-12T11:45:00.000Z',
+  ]);
+  assert.deepEqual(getPickupSlots(now, { ...settings, isPaused: true }).slots, []);
+});

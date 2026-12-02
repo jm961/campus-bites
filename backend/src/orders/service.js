@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, inArray, sql, sum } from 'drizzle-orm';
-import { menuItems, orderItems, orders, ORDER_STATUSES, users } from '../db/schema.js';
+import { MAX_PRICE_CENTS, menuItems, orderItems, orders, users } from '../db/schema.js';
 import { HttpError } from '../errors.js';
-import { getPickupSlots } from './pickup-slots.js';
+import { assertPickupAvailable, recordOrderNotification } from '../fulfillment/service.js';
+import { redeemMealSwipe } from '../meal-plan/service.js';
+import { modifierSelectionKey, snapshotModifiers } from '../menu/modifiers.js';
 
 const orderListLimit = 50;
 const orderFields = {
@@ -12,11 +14,21 @@ const orderFields = {
   updatedAt: orders.updatedAt,
   totalCents: orders.totalCents,
   pickupAt: orders.pickupAt,
+  pickupSlotAt: orders.pickupSlotAt,
+  note: orders.note,
+  paymentMethod: orders.paymentMethod,
+  checkedInAt: orders.checkedInAt,
+  collectedAt: orders.collectedAt,
+  cancelledAt: orders.cancelledAt,
+  delayedUntil: orders.delayedUntil,
+  preparingAt: orders.preparingAt,
+  readyAt: orders.readyAt,
 };
 
 function toSummary(order, itemCount) {
-  const { id, status, createdAt, updatedAt, totalCents, pickupAt, customerName } = order;
-  const summary = { id, status, createdAt, updatedAt, totalCents, pickupAt, itemCount };
+  const { customerName, ...fields } = order;
+  const summary = Object.fromEntries(Object.keys(orderFields).map((key) => [key, fields[key]]));
+  summary.itemCount = itemCount;
   if (customerName !== undefined) summary.customerName = customerName;
   return summary;
 }
@@ -42,6 +54,7 @@ async function getDetail(db, order) {
     name: orderItems.name,
     priceCents: orderItems.priceCents,
     quantity: orderItems.quantity,
+    modifiers: orderItems.modifiers,
   }).from(orderItems)
     .where(eq(orderItems.orderId, order.id))
     .orderBy(asc(orderItems.name), asc(orderItems.id));
@@ -63,12 +76,16 @@ function normalizePickupAt(pickupAt) {
   return pickupAt.endsWith('.000Z') ? pickupAt : `${pickupAt.slice(0, -1)}.000Z`;
 }
 
-function checkoutHash(items, pickupAt) {
-  const canonicalLines = items.map(({ itemId, quantity, expectedPriceCents }) => (
-    [itemId, quantity, expectedPriceCents].join(':')
-  )).sort();
+function checkoutHash(items, pickupAt, note, paymentMethod) {
+  const canonicalLines = items.map(({ itemId, quantity, expectedPriceCents, modifiers }) => {
+    const line = [itemId, quantity, expectedPriceCents];
+    const modifierKey = modifierSelectionKey(modifiers);
+    if (modifierKey) line.push(modifierKey);
+    return line.join(':');
+  }).sort();
   const hash = createHash('sha256').update(canonicalLines.join('\n'));
   if (pickupAt !== null) hash.update(`\npickupAt:${pickupAt}`);
+  if (note || paymentMethod !== 'demo') hash.update(`\n${JSON.stringify({ note, paymentMethod })}`);
   return hash.digest('hex');
 }
 
@@ -77,8 +94,10 @@ async function checkoutLines(tx, requestedItems) {
   const availableItems = await tx.select({
     id: menuItems.id,
     name: menuItems.name,
+    category: menuItems.category,
     priceCents: menuItems.priceCents,
     isAvailable: menuItems.isAvailable,
+    modifierGroups: menuItems.modifierGroups,
   }).from(menuItems)
     .where(inArray(menuItems.id, itemIds))
     .orderBy(asc(menuItems.id))
@@ -90,53 +109,73 @@ async function checkoutLines(tx, requestedItems) {
     throw new HttpError(409, 'MENU_CHANGED', 'Some dishes are unavailable. Review the menu and try again.', { itemIds: unavailableIds });
   }
 
-  const changedPrices = requestedItems.filter(({ itemId, expectedPriceCents }) => (
-    catalog.get(itemId).priceCents !== expectedPriceCents
-  ));
-  if (changedPrices.length) {
-    throw new HttpError(409, 'PRICE_CHANGED', 'Some prices have changed. Review your cart before ordering.', {
-      itemIds: changedPrices.map(({ itemId }) => itemId),
+  const lines = [];
+  const changedOptions = new Set();
+  const changedPrices = new Set();
+  for (const { itemId, quantity, expectedPriceCents, modifiers } of requestedItems) {
+    const item = catalog.get(itemId);
+    const snapshot = snapshotModifiers(item.modifierGroups, modifiers);
+    if (!snapshot) {
+      changedOptions.add(itemId);
+      continue;
+    }
+
+    const priceCents = item.priceCents + snapshot.reduce((total, option) => total + option.priceCents, 0);
+    if (priceCents !== expectedPriceCents || priceCents > MAX_PRICE_CENTS) changedPrices.add(itemId);
+    const key = modifierSelectionKey(modifiers);
+    lines.push({
+      menuItemId: itemId, name: item.name, category: item.category, priceCents, quantity, modifiers: snapshot,
+      configurationKey: key ? createHash('sha256').update(key).digest('hex') : '',
     });
   }
 
-  return requestedItems.map(({ itemId, quantity }) => {
-    const { name, priceCents } = catalog.get(itemId);
-    return { menuItemId: itemId, name, priceCents, quantity };
-  });
+  if (changedOptions.size) {
+    throw new HttpError(409, 'MENU_CHANGED', 'Some dish options have changed. Review your cart and choose the current options.', { itemIds: [...changedOptions] });
+  }
+  if (changedPrices.size) {
+    throw new HttpError(409, 'PRICE_CHANGED', 'Some prices have changed. Review your cart before ordering.', {
+      itemIds: [...changedPrices],
+    });
+  }
+
+  return lines;
 }
 
-export async function placeOrder(db, userId, { requestId, items, pickupAt = null }) {
+export async function placeOrderInTransaction(tx, userId, { requestId, items, pickupAt = null, note = null, paymentMethod = 'demo' }) {
   const selectedPickupAt = normalizePickupAt(pickupAt);
-  const requestHash = checkoutHash(items, selectedPickupAt);
+  const orderNote = note?.trim() || null;
+  const requestHash = checkoutHash(items, selectedPickupAt, orderNote, paymentMethod);
 
-  return db.transaction(async (tx) => {
-    // Lock the customer before looking up the request so concurrent retries serialize.
-    const [customer] = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
-    if (!customer) throw new HttpError(401, 'AUTH_REQUIRED', 'Sign in to place an order.');
+  // Lock the customer before looking up the request so concurrent retries serialize.
+  const [customer] = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
+  if (!customer) throw new HttpError(401, 'AUTH_REQUIRED', 'Sign in to place an order.');
 
-    const [existing] = await tx.select({ ...orderFields, requestHash: orders.requestHash }).from(orders)
-      .where(and(eq(orders.userId, userId), eq(orders.requestId, requestId)));
+  const [existing] = await tx.select({ ...orderFields, requestHash: orders.requestHash }).from(orders)
+    .where(and(eq(orders.userId, userId), eq(orders.requestId, requestId)));
 
-    if (existing) {
-      if (existing.requestHash !== requestHash) {
-        throw new HttpError(409, 'REQUEST_CONFLICT', 'This checkout request was already used for a different cart.');
-      }
-      return { created: false, order: await getDetail(tx, existing) };
+  if (existing) {
+    if (existing.requestHash !== requestHash) {
+      throw new HttpError(409, 'REQUEST_CONFLICT', 'This checkout request was already used for a different cart.');
     }
+    return { created: false, order: await getDetail(tx, existing) };
+  }
 
-    const lines = await checkoutLines(tx, items);
-    if (selectedPickupAt !== null && !getPickupSlots().slots.includes(selectedPickupAt)) {
-      throw pickupSlotUnavailable();
-    }
-    const totalCents = lines.reduce((total, line) => total + line.priceCents * line.quantity, 0);
-    const [order] = await tx.insert(orders).values({
-      userId, requestId, requestHash, totalCents,
-      pickupAt: selectedPickupAt === null ? null : new Date(selectedPickupAt),
-    }).returning(orderFields);
-    await tx.insert(orderItems).values(lines.map((line) => ({ ...line, orderId: order.id })));
+  const pickupSlotAt = await assertPickupAvailable(tx, selectedPickupAt);
+  const lines = await checkoutLines(tx, items);
+  const totalCents = lines.reduce((total, line) => total + line.priceCents * line.quantity, 0);
+  const [order] = await tx.insert(orders).values({
+    userId, requestId, requestHash, totalCents, note: orderNote, paymentMethod, pickupSlotAt,
+    pickupAt: selectedPickupAt === null ? null : new Date(selectedPickupAt),
+  }).returning(orderFields);
+  await tx.insert(orderItems).values(lines.map(({ category, ...line }) => ({ ...line, orderId: order.id })));
+  if (paymentMethod === 'meal_swipe') await redeemMealSwipe(tx, userId, order, lines);
+  await recordOrderNotification(tx, { id: order.id, userId }, 'received');
 
-    return { created: true, order: await getDetail(tx, order) };
-  });
+  return { created: true, order: await getDetail(tx, order) };
+}
+
+export function placeOrder(db, userId, input) {
+  return db.transaction((tx) => placeOrderInTransaction(tx, userId, input));
 }
 
 export async function listCustomerOrders(db, userId) {
@@ -166,19 +205,23 @@ export async function getOrder(db, user, id) {
 
 export async function updateOrderStatus(db, id, status) {
   return db.transaction(async (tx) => {
-    const [order] = await tx.select(orderFields).from(orders).where(eq(orders.id, id)).for('update');
+    const [order] = await tx.select({ ...orderFields, userId: orders.userId }).from(orders).where(eq(orders.id, id)).for('update');
     if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Order not found.');
-    if (status === order.status) return getDetail(tx, order);
+    if (status === order.status && status !== 'collected' && status !== 'cancelled') return getDetail(tx, order);
 
-    const nextStatus = ORDER_STATUSES[ORDER_STATUSES.indexOf(order.status) + 1];
+    const nextStatus = { received: 'preparing', preparing: 'ready' }[order.status];
     if (status !== nextStatus) {
       throw new HttpError(409, 'INVALID_STATUS_TRANSITION', 'Advance the order one pickup step at a time.', {
         currentStatus: order.status,
       });
     }
 
-    const [updated] = await tx.update(orders).set({ status, updatedAt: sql`statement_timestamp()` })
+    const timingField = status === 'preparing' ? 'preparingAt' : 'readyAt';
+    const [updated] = await tx.update(orders).set({
+      status, updatedAt: sql`statement_timestamp()`, [timingField]: sql`statement_timestamp()`,
+    })
       .where(eq(orders.id, id)).returning(orderFields);
+    await recordOrderNotification(tx, order, status);
     return getDetail(tx, updated);
   });
 }

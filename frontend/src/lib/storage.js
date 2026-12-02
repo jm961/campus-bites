@@ -1,5 +1,7 @@
 import { isItemId, MAX_QUANTITY, sanitizeCart } from './cart.js';
+import { checkoutExtras, MAX_ORDER_NOTE_LENGTH } from './checkout.js';
 import { isUuid } from './ids.js';
+import { normalizeModifiers } from './modifiers.js';
 import { normalizePickupAt } from './pickup.js';
 
 const CART_KEY = 'campus-bites:cart:v2';
@@ -13,12 +15,22 @@ function sanitizeAttempt(attempt) {
 
   const pickupAt = normalizePickupAt(attempt.pickupAt);
   if (attempt.pickupAt != null && !pickupAt) return null;
+  if (attempt.note != null && (typeof attempt.note !== 'string' || attempt.note.length > MAX_ORDER_NOTE_LENGTH)) return null;
+  if (attempt.paymentMethod != null && !['demo', 'meal_swipe'].includes(attempt.paymentMethod)) return null;
+
+  const items = attempt.items.map(({ itemId, quantity, expectedPriceCents, modifiers }) => {
+    const selections = normalizeModifiers(modifiers);
+    if (!selections) return null;
+    return { itemId, quantity, expectedPriceCents, ...(selections.length ? { modifiers: selections } : {}) };
+  });
+  if (items.includes(null)) return null;
 
   return {
     requestId: attempt.requestId,
     userId: attempt.userId,
     pickupAt,
-    items: attempt.items.map(({ itemId, quantity, expectedPriceCents }) => ({ itemId, quantity, expectedPriceCents })),
+    items,
+    ...checkoutExtras(attempt),
   };
 }
 
@@ -27,6 +39,7 @@ function sanitizeDraft(value) {
   return {
     cart: sanitizeCart(value?.cart),
     pickupAt: attempt ? attempt.pickupAt : normalizePickupAt(value?.pickupAt),
+    ...checkoutExtras(attempt ?? value),
     attempt,
   };
 }

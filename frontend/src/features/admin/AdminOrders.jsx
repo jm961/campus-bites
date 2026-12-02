@@ -3,12 +3,12 @@ import { apiRequest } from '../../lib/api.js'
 import { formatPrice, orderReference } from '../../lib/format.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import PickupTime from '../ordering/PickupTime.jsx'
+import { orderStatusLabels } from '../ordering/orderStatus.js'
 import AdminError from './AdminError.jsx'
 
 const orderStatuses = {
-  received: { label: 'Received', next: 'preparing', action: 'Mark as preparing' },
-  preparing: { label: 'Preparing', next: 'ready', action: 'Mark as ready' },
-  ready: { label: 'Ready' },
+  received: { next: 'preparing', action: 'Mark as preparing' },
+  preparing: { next: 'ready', action: 'Mark as ready' },
 }
 const orderDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 const filterLabels = { all: 'All', active: 'Active', ready: 'Ready' }
@@ -21,7 +21,7 @@ export default function AdminOrders() {
   const [actionError, setActionError] = useState(null)
   const [filter, setFilter] = useState('all')
   const busy = queue.loading || pendingOrderId !== null
-  const activeOrders = queue.orders.filter(({ status }) => status !== 'ready')
+  const activeOrders = queue.orders.filter(({ status }) => status in orderStatuses)
   const readyOrders = queue.orders.filter(({ status }) => status === 'ready')
   const ordersByFilter = { all: queue.orders, active: activeOrders, ready: readyOrders }
   const visibleOrders = ordersByFilter[filter]
@@ -105,8 +105,8 @@ export default function AdminOrders() {
                   <time className="text-sm text-muted" dateTime={order.createdAt}>{orderDate.format(new Date(order.createdAt))}</time>
                   <p className="rounded-lg bg-paper px-3 py-2 text-sm leading-normal text-muted"><PickupTime pickupAt={order.pickupAt} /></p>
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="rounded-full bg-gold px-3 py-1 text-sm font-bold" role="status">{stage.label}</span>
-                    {stage.next && (
+                    <span className="rounded-full bg-gold px-3 py-1 text-sm font-bold" role="status">{orderStatusLabels[order.status]}</span>
+                    {stage && (
                       <button
                         className="button"
                         type="button"

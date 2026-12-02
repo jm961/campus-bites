@@ -8,7 +8,8 @@ import MenuImage from '../features/ordering/MenuImage.jsx';
 import { useOrderingFlow } from '../features/ordering/OrderingProvider.jsx';
 import { isItemId, MAX_QUANTITY } from '../lib/cart.js';
 import { formatPrice } from '../lib/format.js';
-import { isAvailableDish } from '../lib/menu.js';
+import { dishPath, isAvailableDish } from '../lib/menu.js';
+import { requiresCustomization } from '../lib/modifiers.js';
 import PageUnavailable from './PageUnavailable.jsx';
 
 const stepperButton = 'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-paper disabled:cursor-default disabled:opacity-40';
@@ -18,11 +19,12 @@ function DishPurchase({ item, inCart, changeQuantity, submitting, favorites }) {
   const remaining = MAX_QUANTITY - inCart;
   const quantity = Math.min(desired, Math.max(1, remaining));
   const available = isAvailableDish(item);
+  const needsCustomization = requiresCustomization(item);
 
   return (
     <div className="mt-6 grid gap-4 border-t border-rule pt-5">
       <div className="flex flex-wrap items-center gap-2.5">
-        {available && (
+        {available && !needsCustomization && (
           <div className="inline-flex items-center rounded-full border border-rule bg-[#fffdf7]" role="group" aria-label="Quantity to add">
             <button type="button" className={stepperButton} aria-label="Decrease quantity" disabled={quantity <= 1}
               onClick={() => setDesired(quantity - 1)}><Minus size={17} aria-hidden="true" /></button>
@@ -31,10 +33,13 @@ function DishPurchase({ item, inCart, changeQuantity, submitting, favorites }) {
               onClick={() => setDesired(quantity + 1)}><Plus size={17} aria-hidden="true" /></button>
           </div>
         )}
-        <button className="button min-h-12" type="button" disabled={!available || submitting || remaining <= 0}
+        {(!needsCustomization || !available) && <button className="button min-h-12" type="button" disabled={!available || submitting || remaining <= 0}
           onClick={() => changeQuantity(item.id, quantity)}>
           <ShoppingBag size={18} aria-hidden="true" /> {available ? 'Add to cart' : 'Sold out'}
-        </button>
+        </button>}
+        {available && item.modifierGroups?.length > 0 && (
+          <Link className="button min-h-12" to={`${dishPath(item.id)}/customize`}><ShoppingBag size={18} aria-hidden="true" /> Customize dish</Link>
+        )}
         <FavoriteButton item={item} favorites={favorites} />
       </div>
       {available && inCart > 0 && (

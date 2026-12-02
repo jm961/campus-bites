@@ -1,5 +1,6 @@
 import AdminMenu from '../features/admin/AdminMenu.jsx'
 import AdminOrders from '../features/admin/AdminOrders.jsx'
+import StaffSupport from '../features/support/StaffSupport.jsx'
 
 export default function Admin() {
   return (
@@ -9,6 +10,7 @@ export default function Admin() {
         <AdminOrders />
         <AdminMenu />
       </div>
+      <div className="mt-10"><StaffSupport /></div>
     </section>
   )
 }

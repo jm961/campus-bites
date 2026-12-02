@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import PickupTime from '../features/ordering/PickupTime.jsx';
-import { orderStatusSteps } from '../features/ordering/orderStatus.js';
+import { orderStatusLabels } from '../features/ordering/orderStatus.js';
 import { apiRequest } from '../lib/api.js';
 import { formatPrice, orderReference } from '../lib/format.js';
 
-const statusLabels = Object.fromEntries(orderStatusSteps.map(({ key, label }) => [key, label]));
 const orderDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
 export default function MyOrders() {
@@ -45,7 +44,7 @@ export default function MyOrders() {
                   <span className="text-sm text-muted">{orderDate.format(new Date(order.createdAt))}</span>
                   <span id={`history-pickup-${order.id}`} className="mt-1.5 block text-xs leading-normal text-muted"><PickupTime pickupAt={order.pickupAt} /></span>
                 </span>
-                <span className="ml-auto text-right"><strong>{formatPrice(order.totalCents)}</strong><br /><span className="text-sm text-brand">{statusLabels[order.status]}</span></span>
+                <span className="ml-auto text-right"><strong>{formatPrice(order.totalCents)}</strong><br /><span className="text-sm text-brand">{orderStatusLabels[order.status]}</span></span>
                 <ChevronRight size={19} className="shrink-0 text-muted" aria-hidden="true" />
               </Link>
             </li>

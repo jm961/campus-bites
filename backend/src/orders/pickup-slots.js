@@ -1,10 +1,9 @@
+import { defaultPickupSettings } from '../fulfillment/settings.js';
+
 const timeZone = 'Asia/Beirut';
 const minuteMs = 60_000;
 const dayMs = 24 * 60 * minuteMs;
-const leadTimeMs = 30 * minuteMs;
 const daysInWindow = 7;
-const openingMinute = 11 * 60;
-const closingMinute = 15 * 60;
 const slotIntervalMinutes = 15;
 
 const cafeDateTime = new Intl.DateTimeFormat('en-GB', {
@@ -21,17 +20,28 @@ function cafeTimestamp(instant) {
   return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
 }
 
-export function getPickupSlots(now = Date.now()) {
+function minuteOfDay(value) {
+  const [hour, minute] = value.split(':').map(Number);
+  return hour * 60 + minute;
+}
+
+export function getPickupSlots(now = Date.now(), settings = defaultPickupSettings) {
+  const slots = [];
+  if (settings.isPaused) return { timeZone, slots };
   const localToday = new Date(cafeTimestamp(now));
   localToday.setUTCHours(0, 0, 0, 0);
-  const earliest = now + leadTimeMs;
-  const slots = [];
+  const earliest = now + settings.leadMinutes * minuteMs;
+  const hours = new Map(settings.weeklyHours.map((day) => [day.day, day]));
+  const closures = new Set(settings.closedDates);
 
   for (let dayIndex = 0; dayIndex < daysInWindow; dayIndex++) {
     const localDay = localToday.getTime() + dayIndex * dayMs;
-    const weekday = new Date(localDay).getUTCDay();
-    if (weekday === 0 || weekday === 6) continue;
+    const localDate = new Date(localDay);
+    const day = hours.get(localDate.getUTCDay());
+    if (!day || closures.has(localDate.toISOString().slice(0, 10))) continue;
 
+    const openingMinute = minuteOfDay(day.opensAt);
+    const closingMinute = minuteOfDay(day.closesAt);
     for (let minute = openingMinute; minute < closingMinute; minute += slotIntervalMinutes) {
       const localSlot = localDay + minute * minuteMs;
       const instant = localSlot - (cafeTimestamp(localSlot) - localSlot);

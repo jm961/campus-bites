@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { apiRequest } from '../../lib/api.js'
 import { formatPrice } from '../../lib/format.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
@@ -11,29 +12,27 @@ const itemAction = 'min-h-11 cursor-pointer rounded-[0.38rem] px-3 font-bold dis
 export default function AdminMenu() {
   const { items, status, error, refresh } = useMenu()
   const { retrySession } = useAuth()
-  const [editor, setEditor] = useState(null)
+  const navigate = useNavigate()
+  const { state } = useLocation()
+  const [creating, setCreating] = useState(false)
   const [deleteId, setDeleteId] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState(null)
   const [changingAvailability, setChangingAvailability] = useState(null)
   const [availabilityError, setAvailabilityError] = useState(null)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(state?.menuNotice ?? '')
   const headingRef = useRef(null)
   const confirmRef = useRef(null)
-  const allowChanges = status === 'ready' && !editor && !deleteId && !changingAvailability
+  const allowChanges = status === 'ready' && !creating && !deleteId && !changingAvailability
 
   useEffect(() => {
     if (deleteId) confirmRef.current?.focus()
   }, [deleteId])
 
   async function saveItem(input) {
-    const id = editor?.item?.id
     try {
-      const { item } = await apiRequest(id ? `/api/admin/menu/${encodeURIComponent(id)}` : '/api/admin/menu', {
-        method: id ? 'PATCH' : 'POST',
-        body: input,
-      })
-      setNotice(`${item.name} ${id ? 'saved' : 'added'}.`)
+      const { item } = await apiRequest('/api/admin/menu', { method: 'POST', body: input })
+      setNotice(`${item.name} added.`)
       closeEditor()
       refresh()
     } catch (saveError) {
@@ -42,13 +41,13 @@ export default function AdminMenu() {
     }
   }
 
-  function openEditor(item = null) {
+  function openEditor() {
     setNotice('')
-    setEditor({ item })
+    setCreating(true)
   }
 
   function closeEditor() {
-    setEditor(null)
+    setCreating(false)
     headingRef.current?.focus()
   }
 
@@ -105,8 +104,8 @@ export default function AdminMenu() {
           <button className="button" type="button" disabled={!allowChanges} onClick={() => openEditor()}>Add menu item</button>
         </div>
       </div>
-      {editor && (
-        <MenuItemForm key={editor.item?.id ?? 'new'} item={editor.item} onSave={saveItem} onCancel={closeEditor} />
+      {creating && (
+        <MenuItemForm onSave={saveItem} onCancel={closeEditor} />
       )}
       {notice && <p className="text-muted" role="status">{notice}</p>}
       {status === 'loading' && <p className="text-muted" role="status">Loading menu…</p>}
@@ -143,7 +142,7 @@ export default function AdminMenu() {
                     type="button"
                     aria-label={`Edit ${item.name}`}
                     disabled={!allowChanges}
-                    onClick={() => openEditor(item)}
+                    onClick={() => navigate(`/admin/menu/${item.id}`)}
                   >Edit</button>
                   <button
                     className={`${itemAction} text-brand hover:bg-paper`}

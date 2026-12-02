@@ -19,3 +19,23 @@ export async function openMobileMenu(page) {
   const toggle = page.getByRole('banner').getByRole('button', { name: 'Open menu', exact: true });
   if (await toggle.isVisible()) await toggle.click();
 }
+import { randomUUID } from 'node:crypto';
+import { expect } from '@playwright/test';
+
+
+export async function signup(page, name) {
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Email', { exact: true }).fill(`playwright-${randomUUID()}@campus-bites.example`);
+  await page.getByLabel('Password', { exact: true }).fill('Playwright fixture customer only');
+  await page.getByRole('button', { name: 'Create an account', exact: true }).click();
+}
+
+export async function signInAsStaff(page) {
+  await page.goto('./#/login');
+  await page.getByLabel('Email', { exact: true }).fill(staff.email);
+  await page.getByLabel('Password', { exact: true }).fill(staff.password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Staff', level: 1 })).toBeVisible();
+  const footerAccount = page.getByRole('contentinfo').getByRole('navigation', { name: 'Footer account' });
+  await expect(footerAccount.getByRole('link', { name: 'Staff', exact: true })).toHaveAttribute('href', '#/admin');
+}
