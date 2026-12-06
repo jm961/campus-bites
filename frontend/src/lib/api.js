@@ -2,7 +2,7 @@ const localApi = 'http://localhost:3001';
 const configuredApi = import.meta.env.MODE === 'test' ? localApi : import.meta.env.VITE_API_URL;
 const apiBase = (configuredApi || localApi).replace(/\/+$/, '');
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(status, code, message, details) {
     super(message);
     this.status = status;

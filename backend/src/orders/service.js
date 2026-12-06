@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, inArray, sql, sum } from 'drizzle-orm';
 import { MAX_PRICE_CENTS, menuItems, orderItems, orders, users } from '../db/schema.js';
 import { HttpError } from '../errors.js';
-import { assertPickupAvailable, recordOrderNotification } from '../fulfillment/service.js';
+import { recordOrderNotification } from '../fulfillment/notifications.js';
+import { assertPickupAvailable } from '../fulfillment/service.js';
 import { redeemMealSwipe } from '../meal-plan/service.js';
 import { modifierSelectionKey, snapshotModifiers } from '../menu/modifiers.js';
 

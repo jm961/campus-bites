@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { orders, users } from '../db/core-schema.js';
 
-export const DEMO_MEAL_SWIPES = 5;
+const DEMO_MEAL_SWIPES = 5;
 
 export const mealPlanAccounts = pgTable('meal_plan_accounts', {
   userId: uuid('user_id').primaryKey().references(() => users.id),

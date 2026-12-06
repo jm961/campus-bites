@@ -37,6 +37,8 @@ To demonstrate the workflow, add a dish to **Cart** and choose a pickup time in 
 
 ## Screenshots
 
+The original Phase 1 screenshots appear on page 4 of the [Phase 1 report](docs/CSCI426-Phase-1-Report.pdf).
+
 | Customer checkout | Staff workspace | Mobile order details |
 | --- | --- | --- |
 | ![Customer checkout with pickup options and order note](docs/screenshots/phase2-checkout.png) | ![Staff menu availability and scheduled pickup queue](docs/screenshots/phase2-staff.png) | ![Mobile receipt with scheduled pickup, tracking, and reorder action](docs/screenshots/phase2-my-orders-mobile.png) |
@@ -144,12 +146,14 @@ Local verification passed 68 tests across 23 frontend unit, 7 backend unit, 18 P
 
 ## Deploy to GitHub Pages and Railway
 
-1. In Railway, create a PostgreSQL 18 service and an API service. Set the API service **Root Directory** to `/backend` so it builds with the backend Dockerfile. Set `DATABASE_URL` to the private Postgres service reference, such as `${{Postgres.DATABASE_URL}}`. Railway supplies `PORT`. Set the pre-deploy command to `npm run db:migrate` and the healthcheck path to `/api/health` with a 120-second timeout. Set the watch pattern to `/backend/**`.
+Deploy the React frontend to GitHub Pages and the Express API and PostgreSQL database to Railway.
+
+1. In the Railway dashboard, create a PostgreSQL 18 service and an API service. Set the API service **Root Directory** to `/backend` so it builds with the backend Dockerfile. Set `DATABASE_URL` to the private Postgres service reference, such as `${{Postgres.DATABASE_URL}}`. Railway supplies `PORT`. Set the pre-deploy command to `npm run db:migrate` and the healthcheck path to `/api/health` with a 120-second timeout. Set the watch pattern to `/backend/**`.
 2. Use two HTTPS hostnames under a domain you control, for example `campus-bites.example.com` for GitHub Pages and `api.campus-bites.example.com` for Railway. Add the DNS records provided by both hosts. Set `APP_ORIGINS` on the API to the exact frontend origin, such as `https://campus-bites.example.com`, and `TRUST_PROXY=1` for the single Railway proxy hop.
 3. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** and configure the frontend custom domain. Add the repository Actions variable `VITE_API_URL` with the HTTPS API origin. The [Pages workflow](.github/workflows/pages.yml) tests against PostgreSQL, builds the frontend with the public API URL, and deploys `frontend/dist/`.
 4. Run `npm run admin:create` in the API service with temporary `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` environment variables. Verify API health, signup, an order, and the staff pickup flow from the hosted frontend.
 
-Legacy Railway services can read these settings from the repository-absolute config path `/backend/railway.toml`. Railway ends legacy config-file support on January 1, 2027. [Railway configuration reference](https://docs.railway.com/config-as-code/reference)
+An API service already configured to read `/backend/railway.toml` can still use that file until Railway ends TOML config support on January 1, 2027. New services use the dashboard setup above. [Railway configuration reference](https://docs.railway.com/config-as-code)
 
 ## Credits
 

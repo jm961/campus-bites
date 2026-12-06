@@ -5,8 +5,6 @@ import { getPickupSlots } from '../orders/pickup-slots.js';
 import { pickupSettings } from './schema.js';
 import { defaultPickupSettings } from './settings.js';
 
-export { recordOrderNotification } from './notifications.js';
-
 const settingsRow = 1;
 const settingFields = {
   isPaused: pickupSettings.isPaused,

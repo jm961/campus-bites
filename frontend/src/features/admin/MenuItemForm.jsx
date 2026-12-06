@@ -60,7 +60,7 @@ export default function MenuItemForm({ item, onSave, onCancel, labelledBy, child
       onSubmit={submit}
     >
       {!labelledBy && <h3 id="menu-form-title" className="font-heading text-2xl font-bold" tabIndex={-1} ref={headingRef}>
-        {editing ? 'Edit menu item' : 'New menu item'}
+        New menu item
       </h3>}
       <label className={field}>
         Name

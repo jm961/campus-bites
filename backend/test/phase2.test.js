@@ -503,14 +503,15 @@ test('staff can mark visible dishes sold out and restore them for checkout', asy
 test('a scheduled pickup is saved on receipts and lists and can be retried after expiry', async ({ mock }) => {
   const staff = await admin();
   const { client } = await customer();
-  let currentTime = Date.parse('2026-12-07T08:30:00.000Z');
+  // Earlier checkout tests book relative to the real clock. Use a past week to avoid sharing their slots.
+  let currentTime = Date.parse('2026-11-02T08:30:00.000Z');
   mock.method(Date, 'now', () => currentTime);
 
   const advertised = await makeClient().request('/pickup-slots', { origin: null });
   assert.equal(advertised.status, 200);
   assert.equal(advertised.body.timeZone, 'Asia/Beirut');
   const [pickupAt, nextSlot] = advertised.body.slots;
-  assert.equal(pickupAt, '2026-12-07T09:00:00.000Z');
+  assert.equal(pickupAt, '2026-11-02T09:00:00.000Z');
   const draft = { ...checkout(wrap), pickupAt };
   const created = await client.request('/orders', { method: 'POST', body: draft });
   assert.equal(created.status, 201);
