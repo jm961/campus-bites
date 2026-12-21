@@ -43,7 +43,11 @@ The original Phase 1 screenshots appear on page 4 of the [Phase 1 report](docs/C
 
 | Customer checkout | Staff workspace | Mobile order details |
 | --- | --- | --- |
-| ![Customer checkout with pickup options and order note](docs/screenshots/phase2-checkout.png) | ![Staff menu availability and scheduled pickup queue](docs/screenshots/phase2-staff.png) | ![Mobile receipt with scheduled pickup, tracking, and reorder action](docs/screenshots/phase2-my-orders-mobile.png) |
+| ![Customer checkout with the next pickup estimate and order note](docs/screenshots/phase2-checkout.png) | ![Staff menu availability and scheduled pickup queue](docs/screenshots/phase2-staff.png) | ![Mobile receipt showing the updated pickup time after a kitchen delay](docs/screenshots/phase2-my-orders-mobile.png) |
+
+| Café hours | Ingredients and nutrition | Cart choice on sign-in |
+| --- | --- | --- |
+| ![Weekly Beirut hours and lead time from pickup settings](docs/screenshots/phase2-contact.png) | ![Customer nutrition cards and dietary filters](docs/screenshots/phase2-nutrition.png) | ![Choose the guest cart or the previously saved cart](docs/screenshots/phase2-cart-choice.png) |
 
 | Mobile navigation | Mobile footer |
 | --- | --- |
@@ -80,19 +84,19 @@ The current app registers 30 route templates. Thirteen are public pages, two pro
 | Home | `#/` | Public | Preview the café menu and find the ordering page |
 | About | `#/about` | Public | Read about the campus pickup concept |
 | Features | `#/features` | Public | See how to build, place, and track a pickup order |
-| Contact | `#/contact` | Public | Find the sample campus pickup location and hours |
+| Contact | `#/contact` | Public | Check the pickup location, current hours, advance notice and closures |
 | Order | `#/order` | Public | Search, sort, and filter the live menu |
 | Dish details | `#/order/:itemId` | Public | Check the description, price, and availability |
 | Customize dish | `#/order/:itemId/customize` | Public | Choose a configuration and see its price |
 | Cart | `#/cart` | Public | Review dishes, quantities, and the current total |
-| Checkout | `#/checkout` | Public | Choose a pickup time and submit while signed in |
+| Checkout | `#/checkout` | Public | Review the next available pickup or schedule a time, then submit while signed in |
 | Meal builder | `#/meal-builder` | Public | Choose components for a lunch combo |
-| Ingredients and nutrition | `#/nutrition` | Public | Browse sample ingredients and nutrition information |
+| Ingredients and nutrition | `#/nutrition` | Public | Search ingredients, filter by reviewed dietary tags and see recipes awaiting review |
 | Favorites | `#/favorites` | Public | Browse dishes saved in this browser |
 | Pickup FAQ | `#/faq` | Public | Find answers about ordering and pickup |
 | Sign in | `#/login` | Account entry | Access an existing account |
 | Create account | `#/signup` | Account entry | Register a customer account |
-| My orders | `#/my-orders` | Customer | Browse and open your saved orders |
+| My orders | `#/my-orders` | Customer | Check current pickup estimates and open saved receipts |
 | Order details | `#/my-orders/:orderId` | Customer | Review pickup status, receipt, and reorder options |
 | Pickup pass | `#/my-orders/:orderId/pickup` | Customer | Check in and view your pickup confirmation code |
 | Student account | `#/account` | Customer | Update your name and in-app order update preference |
@@ -104,7 +108,7 @@ The current app registers 30 route templates. Thirteen are public pages, two pro
 | Staff | `#/admin` | Staff | Open the staff menu and review pickup orders |
 | Kitchen board | `#/admin/kitchen` | Staff | Work the order queue and advance preparation |
 | Pickup desk | `#/admin/pickups` | Staff | Confirm the pickup code and record collection |
-| Edit menu item | `#/admin/menu/:itemId` | Staff | Edit the dish and its customization options |
+| Edit menu item | `#/admin/menu/:itemId` | Staff | Edit a dish, manage options and review recipe information |
 | Pickup settings | `#/admin/pickup-settings` | Staff | Set hours, slot capacity, lead time, and closures |
 | Staff reports | `#/admin/reports` | Staff | Review order totals, fulfillment, and support requests |
 
@@ -118,7 +122,10 @@ The dark footer lists Order alongside the other storefront links. It shows the c
 
 ## Campus dining workflows
 
-- **Checkout and pickup.** Choose ASAP or a scheduled pickup. Default slots are every 15 minutes on weekdays from 11:00 through 14:45 Beirut time, with a 30-minute lead and eight orders per slot. Staff can change hours, closures, capacity, and lead time or pause ordering. The API checks availability when an order is submitted.
+- **Carts on shared devices.** Guests and customers have separate drafts. When you sign in with items in both carts, choose which cart and pickup details to keep. An unresolved checkout takes priority so you can recover it without submitting a second order. Signing out removes the customer’s cart and note from view in other open tabs.
+- **Checkout and pickup.** ASAP shows the next available date and time, including the next opening day when the café is closed. The default weekday schedule offers 15-minute slots from 11:00 through 14:45 Beirut time, with 30 minutes of advance notice and eight orders per slot. Contact and Checkout use the same `GET /api/pickup-slots` response for hours, closures, pause status and availability.
+- **Schedule changes.** Pickup times refresh when you open checkout, return to the tab, press **Refresh pickup times** or receive a booking rejection. While paused, full or unable to load availability, checkout blocks new orders and explains why. The server rechecks the slot during checkout. Kitchen delays update the estimate on the receipt, in My orders and on the pickup pass.
+- **Recipe review.** Changing ingredients clears previous serving, nutrition, allergen and dietary claims. Staff can save ingredients for later review or select **Publish reviewed nutrition** and enter updated information. The API clears unreviewed claims. Nutrition reloads the menu on each visit and hides previous results if the refresh fails.
 - **Handoff and updates.** Kitchen staff progress orders to Ready. Customers open a pickup pass and check in. Staff verify the code and record collection. Student account preferences control in-app order updates. Order Help records requests against the customer’s own orders.
 - **Groups and meal swipes.** A group has up to four people and a 24-hour invite. Each member changes their own dishes, and the host submits one scheduled pickup. A demo meal plan starts with five swipes. An eligible order contains one base main, one side, and one drink. Cancelling a received swipe order restores the swipe and keeps its original redemption in the ledger.
 - **Catalog and receipts.** Staff edit dishes and mark them sold out. Checkout validates current catalog prices and customizations. Stored receipts keep purchased names, prices, quantities, and modifier selections. The expanded workflows are stored through versioned migrations. [Workflow migration](backend/drizzle/0003_campus_dining_workflows.sql)
@@ -129,7 +136,7 @@ The dark footer lists Order alongside the other storefront links. It shows the c
 - **Node.js and Express** serve the catalog, account, and order endpoints. The API validates input, checks the origin of writes, and enforces staff permissions and customer ownership.
 - **PostgreSQL and Drizzle ORM** store users, sessions, menu items, orders, and order lines. Checkout computes totals on the server and records line items in one transaction. A request ID makes retries safe, and saved names and prices keep receipts readable after menu changes.
 - **Drizzle Kit** generates the versioned migration files from [`backend/src/db/schema.js`](backend/src/db/schema.js). Run `npm --prefix backend run db:generate -- --name=describe_change` after a schema update, review the SQL, then run `npm --prefix backend run db:migrate`.
-- **HttpOnly cookies** carry expiring sessions. Browser storage retains the draft cart, favorites, and a checkout retry key. Saved receipts and pickup status come from the API.
+- **HttpOnly cookies** carry expiring sessions. Drafts and checkout retries are scoped to the customer, with a separate guest cart. Favorites remain browser-wide. Older drafts without an identifiable owner are ignored. A pending retry can be restored by its matching account. Receipts and pickup status come from the API.
 - **Tailwind CSS** provides the responsive layouts and visual styles. The shared café theme and reusable link and button styles live in [`frontend/src/styles.css`](frontend/src/styles.css).
 
 ## Tests and build
@@ -148,7 +155,24 @@ Navigation tests check header alignment at eight widths from 320 to 1512 px. The
 
 `npm --prefix frontend run build` writes the static build to `frontend/dist/`.
 
-The automated suite covers 70 cases across 23 frontend unit tests, 7 backend unit tests, 18 PostgreSQL HTTP API tests, and 22 Playwright browser cases. The API tests check the hosted cookie attributes on signup, sign-in, and sign-out. The browser tests use a local same-site API.
+The automated suite has **93 tests**. The browser suite uses an isolated API and database. Tests simulate unavailable responses in the browser so changing global settings cannot pause another worker’s orders. API tests exercise actual database changes, including pause, slot capacity and cancellation.
+
+| Suite | Cases | Examples |
+| --- | ---: | --- |
+| Frontend unit | 29 | Cart ownership, checkout retries, nutrition review and Beirut hours |
+| Backend unit | 7 | Modifier rules and pickup scheduling |
+| PostgreSQL API | 19 | Role checks, transaction rollback, booking capacity and unreviewed claims |
+| Playwright | 38 | 19 scenarios at each of two viewport sizes, including separate customer and staff sessions |
+
+### Hosted verification on 21 December 2026
+
+The [deployment workflow](https://github.com/jm961/campus-bites/actions/runs/50869841707) passed. We used WebKit against the deployed GitHub Pages site and Railway API. The checks covered 27 pages at five widths, plus the order details, pickup pass and group cart through their respective workflows.
+
+- Switching customers on the same browser kept carts and notes separate. Both cart choices persisted after reload.
+- Staff edited ingredients, republished recipe details and changed a dish’s price and availability while checkout was open. The customer saw the new ingredients on returning to Nutrition. Checkout blocked the old price and a sold-out item.
+- On an idle queue, staff briefly paused ordering and shortened Tuesday hours. Contact reflected the change and checkout disabled both pickup options. We restored and verified the original settings.
+- A demo order for $7.75 moved from an 11:00 to an 11:10 pickup estimate. Staff prepared it and confirmed collection using the customer’s code. The receipt retained the dressing and price after the temporary dish was deleted. We also verified staff reports, an order help reply and notifications.
+- A customer redeemed a meal swipe and received it back on cancellation. Two customers placed a shared $13.00 order and the host cancelled it. The demo orders remain in history.
 
 On the live site in Safari 27.2 for macOS, we created a customer account, signed out, and added a drink as a guest. Signing in at checkout returned us to the same cart. After a full reload, we placed the demo order, reopened its receipt, canceled it from the pickup pass, and signed out.
 
