@@ -140,11 +140,13 @@ npm --prefix frontend exec -- playwright install chromium
 npm --prefix frontend run test:e2e
 ```
 
-Use a local PostgreSQL test connection whose role can create databases. The API and browser runners create and clean up their own temporary databases. The browser runner starts an isolated backend fixture on port 3001 and the frontend preview on port 4175. Stop local servers on those ports before running it. Frontend unit tests cover the cart, menu search and sorting, browser storage, and reorder logic. Backend unit tests check Beirut pickup slots and booking boundaries. API tests cover authentication, roles, catalog changes, checkout retries, pickup capacity and handoff, groups, swipe redemptions, and receipts. Desktop and mobile browser tests exercise the real API and database. The navigation test covers public page links, the black **Order now** button, footer links, and keyboard operation of the mobile drawer at 320 px. It checks that opening the drawer leaves the main content in place.
+Use a local PostgreSQL test connection whose role can create databases. The API and browser runners create and clean up their own temporary databases. The browser runner starts an isolated backend fixture on port 3001 and the frontend preview on port 4175. Stop local servers on those ports before running it. Frontend unit tests cover the cart, menu search and sorting, browser storage, and reorder logic. Backend unit tests check Beirut pickup slots and booking boundaries. API tests cover authentication, roles, catalog changes, checkout retries, pickup capacity and handoff, groups, swipe redemptions, and receipts. Desktop and mobile browser tests exercise the real API and database.
+
+Navigation tests check that the signed-in header stays on one row without overlapping at five widths from 1040 to 1512 px. At 320 px, they check access to the account links, keyboard operation, and that opening the full-screen drawer keeps the page in place. They also cover public links, the black **Order now** button, and the footer.
 
 `npm --prefix frontend run build` writes the static build to `frontend/dist/`.
 
-The automated suite covers 68 cases across 23 frontend unit tests, 7 backend unit tests, 18 PostgreSQL HTTP API tests, and 20 Playwright browser cases. The API tests check the hosted cookie attributes on signup, sign-in, and sign-out. The browser tests use a local same-site API.
+The automated suite covers 70 cases across 23 frontend unit tests, 7 backend unit tests, 18 PostgreSQL HTTP API tests, and 22 Playwright browser cases. The API tests check the hosted cookie attributes on signup, sign-in, and sign-out. The browser tests use a local same-site API.
 
 On the live site in Safari 27.2 for macOS, we created a customer account, signed out, and added a drink as a guest. Signing in at checkout returned us to the same cart. After a full reload, we placed the demo order, reopened its receipt, canceled it from the pickup pass, and signed out.
 

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from './AuthProvider.jsx'
 
-const accountLink = 'inline-flex min-h-11 items-center text-[0.88rem] font-bold whitespace-nowrap text-muted no-underline hover:text-brand aria-[current=page]:text-brand aria-[current=page]:underline'
+const accountLink = 'inline-flex min-h-11 items-center text-sm font-bold whitespace-nowrap text-muted no-underline underline-offset-8 hover:text-brand aria-[current=page]:text-brand aria-[current=page]:underline'
 
 export default function AccountNavigation({ onNavigate }) {
   const { user, status, logout } = useAuth()
@@ -27,7 +27,7 @@ export default function AccountNavigation({ onNavigate }) {
 
   return (
     <div className="relative">
-      <nav className="flex flex-wrap items-center gap-x-4" aria-label="Account navigation">
+      <nav className="flex items-center gap-x-4 max-[1040px]:flex-wrap min-[1152px]:gap-x-5" aria-label="Account navigation">
         {user ? (
           <>
             <NavLink className={accountLink} to={accountPath} onClick={() => onNavigate?.(accountPath)}>

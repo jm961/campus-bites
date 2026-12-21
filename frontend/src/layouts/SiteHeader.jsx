@@ -29,14 +29,14 @@ function CartLink() {
 
   return (
     <NavLink
-      className="relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-[0.48rem] border border-ink text-sm font-bold text-ink no-underline hover:bg-ink hover:text-paper aria-[current=page]:bg-ink aria-[current=page]:text-paper min-[1040px]:px-3"
+      className="relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-[0.48rem] border border-ink text-sm font-bold text-ink no-underline hover:bg-ink hover:text-paper aria-[current=page]:bg-ink aria-[current=page]:text-paper min-[1152px]:px-3"
       to="/cart"
       title="Cart"
       aria-label="Cart"
       aria-describedby="header-cart-count"
     >
       <ShoppingBag size={21} aria-hidden="true" />
-      <span className="hidden min-[1040px]:inline" aria-hidden="true">Cart</span>
+      <span className="hidden min-[1152px]:inline" aria-hidden="true">Cart</span>
       <span className="absolute -top-1.5 -right-1.5 grid min-h-5 min-w-5 place-items-center rounded-full border border-paper bg-gold px-1 text-[0.68rem] leading-none font-bold text-ink tabular-nums" aria-hidden="true">
         {itemCount > 99 ? '99+' : itemCount}
       </span>
@@ -116,16 +116,16 @@ export default function SiteHeader({ pathname }) {
 
   return (
     <header className="relative z-10 border-b border-rule bg-paper leading-[normal]">
-      <div className="site-container grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-[1040px]:min-h-20 min-[1040px]:grid-cols-[1fr_auto_1fr] min-[1040px]:gap-4">
+      <div className="site-container grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-[1040px]:min-h-20 min-[1040px]:grid-cols-[auto_1fr_auto] min-[1040px]:gap-4">
         <Wordmark label="Campus Bites home" compact />
-        <nav className="hidden items-center gap-5 min-[1040px]:flex min-[1240px]:gap-8" aria-label="Main navigation">
+        <nav className="hidden items-center justify-self-center gap-5 min-[1040px]:flex min-[1240px]:gap-8" aria-label="Main navigation">
           {navigation.map(({ label, path }) => (
             <NavLink className="flex min-h-11 items-center rounded-sm text-sm font-bold text-muted underline-offset-8 hover:text-brand aria-[current=page]:text-brand aria-[current=page]:underline" key={path} to={path} end>
               {label}
             </NavLink>
           ))}
         </nav>
-        <div className="flex items-center gap-2.5 justify-self-end min-[1040px]:gap-4">
+        <div className="flex items-center gap-2.5 justify-self-end min-[1040px]:gap-3 min-[1152px]:gap-5">
           <div className="hidden min-[1040px]:block"><AccountNavigation /></div>
           <CartLink />
           <div className="hidden min-[1040px]:block"><OrderNow /></div>

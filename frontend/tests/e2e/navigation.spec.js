@@ -1,7 +1,55 @@
 import { expect, test } from '@playwright/test';
-import { openMobileMenu } from './fixtures.js';
+import { openMobileMenu, signup } from './fixtures.js';
 
-test('navigates the public pages with a stable mobile drawer and complete footer', async ({ page, isMobile }) => {
+test('keeps signed-in navigation on one desktop row and reachable in the mobile drawer', async ({ page, isMobile }) => {
+  await page.goto('./#/signup');
+  await signup(page, 'Navigation Customer');
+  await expect(page.getByRole('heading', { name: 'My orders', level: 1 })).toBeVisible();
+
+  const banner = page.getByRole('banner');
+  const menu = isMobile ? page.getByRole('dialog', { name: 'Menu' }) : banner;
+  const account = menu.getByRole('navigation', { name: 'Account navigation' });
+  const orders = account.getByRole('link', { name: 'My orders' });
+  const profile = account.getByRole('link', { name: 'Account' });
+  const signOut = account.getByRole('button', { name: 'Sign out' });
+  const orderNow = menu.getByRole('link', { name: 'Order now' });
+  if (isMobile) {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openMobileMenu(page);
+  }
+  await expect(orders).toHaveAttribute('aria-current', 'page');
+  await expect(profile).toBeVisible();
+  await expect(signOut).toBeVisible();
+  await expect(orderNow).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expectPageToFit(page);
+
+  if (isMobile) {
+    await profile.click();
+    await expectClosedMobileMenu(banner);
+    await expect(page).toHaveURL(/#\/account$/);
+    return;
+  }
+
+  const controls = [
+    banner.getByRole('link', { name: 'Campus Bites home' }),
+    banner.getByRole('navigation', { name: 'Main navigation' }),
+    orders, profile, signOut, banner.getByRole('link', { name: 'Cart' }), orderNow,
+  ];
+  for (const width of [1040, 1152, 1240, 1280, 1512]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectPageToFit(page);
+    const boxes = await Promise.all(controls.map((control) => control.boundingBox()));
+    const center = boxes[0].y + boxes[0].height / 2;
+    let right = 0;
+    for (const box of boxes) {
+      expect(box.y + box.height / 2, `Header alignment at ${width}px`).toBeCloseTo(center, 0);
+      expect(box.x, `Header overlap at ${width}px`).toBeGreaterThanOrEqual(right);
+      right = box.x + box.width;
+    }
+  }
+});
+
+test('navigates the public pages with a stable mobile drawer and complete footer', async ({ page, isMobile, browserName }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('./');
@@ -21,7 +69,9 @@ test('navigates the public pages with a stable mobile drawer and complete footer
   await expectFirstPhotoToLoad(page);
   await expectPageToFit(page);
 
-  await page.keyboard.press('Tab');
+  // WebKit on macOS uses Option-Tab to include links in keyboard navigation.
+  const linkKey = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press(linkKey);
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(main).toBeFocused();
