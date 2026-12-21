@@ -1,42 +1,64 @@
 import { expect, test } from '@playwright/test';
 import { openMobileMenu, signup } from './fixtures.js';
 
-test('keeps signed-in navigation on one desktop row and reachable in the mobile drawer', async ({ page, isMobile }) => {
+test('opens the profile dropdown without shifting the signed-in header or page', async ({ page, isMobile }) => {
   await page.goto('./#/signup');
   await signup(page, 'Navigation Customer');
   await expect(page.getByRole('heading', { name: 'My orders', level: 1 })).toBeVisible();
 
   const banner = page.getByRole('banner');
-  const menu = isMobile ? page.getByRole('dialog', { name: 'Menu' }) : banner;
-  const account = menu.getByRole('navigation', { name: 'Account navigation' });
+  const toggle = banner.getByRole('button', { name: 'Profile menu' });
+  const account = banner.getByRole('navigation', { name: 'Account navigation' });
   const orders = account.getByRole('link', { name: 'My orders' });
   const profile = account.getByRole('link', { name: 'Account' });
   const signOut = account.getByRole('button', { name: 'Sign out' });
-  const orderNow = menu.getByRole('link', { name: 'Order now' });
-  if (isMobile) {
-    await page.setViewportSize({ width: 320, height: 640 });
-    await openMobileMenu(page);
-  }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(account).toBeHidden();
+  await expectHeaderAlignment(page, banner, isMobile);
+
+  const main = page.getByRole('main');
+  const before = await main.boundingBox();
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(orders).toHaveAttribute('aria-current', 'page');
   await expect(profile).toBeVisible();
   await expect(signOut).toBeVisible();
-  await expect(orderNow).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(account).toBeInViewport({ ratio: 1 });
+  expect((await main.boundingBox()).y).toBe(before.y);
   await expectPageToFit(page);
+  await page.keyboard.press('Escape');
+  await expect(account).toBeHidden();
+  await expect(toggle).toBeFocused();
 
-  if (isMobile) {
-    await profile.click();
-    await expectClosedMobileMenu(banner);
-    await expect(page).toHaveURL(/#\/account$/);
-    return;
-  }
+  await toggle.click();
+  await expect(account).toBeVisible();
+  await main.click({ position: { x: 2, y: 4 } });
+  await expect(account).toBeHidden();
+  await toggle.click();
+  await profile.click();
+  await expect(page).toHaveURL(/#\/account$/);
+  await expect(account).toBeHidden();
+  await toggle.click();
+  await page.route('**/api/auth/logout', (route) => route.abort(), { times: 1 });
+  await signOut.click();
+  await expect(account.getByRole('alert')).toContainText('Please try again');
+  await expect(signOut).toBeEnabled();
+  await signOut.click();
+  await expect(toggle).toBeHidden();
+  await expect(page).toHaveURL(/#\/login$/);
+});
 
+async function expectHeaderAlignment(page, banner, isMobile) {
   const controls = [
     banner.getByRole('link', { name: 'Campus Bites home' }),
-    banner.getByRole('navigation', { name: 'Main navigation' }),
-    orders, profile, signOut, banner.getByRole('link', { name: 'Cart' }), orderNow,
+    ...(isMobile ? [] : [banner.getByRole('navigation', { name: 'Main navigation' })]),
+    banner.getByRole('button', { name: 'Profile menu' }),
+    banner.getByRole('link', { name: 'Cart' }),
+    isMobile ? banner.getByRole('button', { name: 'Open menu' }) : banner.getByRole('link', { name: 'Order now' }),
   ];
-  for (const width of [1040, 1152, 1240, 1280, 1512]) {
-    await page.setViewportSize({ width, height: 900 });
+  const widths = isMobile ? [390, 360, 320] : [1040, 1152, 1240, 1280, 1512];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: isMobile ? 640 : 900 });
     await expectPageToFit(page);
     const boxes = await Promise.all(controls.map((control) => control.boundingBox()));
     const center = boxes[0].y + boxes[0].height / 2;
@@ -47,7 +69,7 @@ test('keeps signed-in navigation on one desktop row and reachable in the mobile 
       right = box.x + box.width;
     }
   }
-});
+}
 
 test('navigates the public pages with a stable mobile drawer and complete footer', async ({ page, isMobile, browserName }) => {
   const errors = [];

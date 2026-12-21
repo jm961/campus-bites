@@ -125,8 +125,8 @@ export default function SiteHeader({ pathname }) {
             </NavLink>
           ))}
         </nav>
-        <div className="flex items-center gap-2.5 justify-self-end min-[1040px]:gap-3 min-[1152px]:gap-5">
-          <div className="hidden min-[1040px]:block"><AccountNavigation /></div>
+        <div className="relative flex items-center gap-2.5 justify-self-end max-[340px]:gap-1.5 min-[1040px]:gap-3 min-[1152px]:gap-5">
+          <AccountNavigation />
           <CartLink />
           <div className="hidden min-[1040px]:block"><OrderNow /></div>
           <button
@@ -159,9 +159,7 @@ export default function SiteHeader({ pathname }) {
           </div>
           <OrderNow onClick={closeMenu} />
           <DrawerNavigation close={closeMenu} />
-          <div className="border-t border-rule pt-2">
-            <AccountNavigation onNavigate={closeMenu} />
-          </div>
+          <AccountNavigation inDrawer onNavigate={closeMenu} />
         </div>
       </dialog>
     </header>

@@ -110,7 +110,9 @@ The current app registers 30 route templates. Thirteen are public pages, two pro
 
 ## Responsive navigation
 
-On narrow screens, the menu drawer covers the viewport and preserves the page position behind it. It groups storefront and account links. **Order now** uses a solid black background. Selecting a link closes the drawer. Escape closes it and returns focus to the menu button.
+After sign-in, the profile icon beside **Cart** opens **My orders**, **Account**, and **Sign out**. Staff see **Staff** and **Sign out**. The dropdown overlays the page. Select an item, click outside, or press Escape to close it.
+
+On narrow screens, the profile icon remains in the header. The full-screen menu drawer groups storefront links and shows **Sign in** for guests. **Order now** uses a solid black background. Opening the drawer preserves the page position. Escape closes it and returns focus to the menu button.
 
 The dark footer lists Order alongside the other storefront links. It shows the café pickup location and account links for guests, customers, or staff. The WhatsApp and Facebook logos link to sharing options for the published Campus Bites project page. The burger outline animates when the footer comes into view and stays static with reduced motion.
 
@@ -142,7 +144,7 @@ npm --prefix frontend run test:e2e
 
 Use a local PostgreSQL test connection whose role can create databases. The API and browser runners create and clean up their own temporary databases. The browser runner starts an isolated backend fixture on port 3001 and the frontend preview on port 4175. Stop local servers on those ports before running it. Frontend unit tests cover the cart, menu search and sorting, browser storage, and reorder logic. Backend unit tests check Beirut pickup slots and booking boundaries. API tests cover authentication, roles, catalog changes, checkout retries, pickup capacity and handoff, groups, swipe redemptions, and receipts. Desktop and mobile browser tests exercise the real API and database.
 
-Navigation tests check that the signed-in header stays on one row without overlapping at five widths from 1040 to 1512 px. At 320 px, they check access to the account links, keyboard operation, and that opening the full-screen drawer keeps the page in place. They also cover public links, the black **Order now** button, and the footer.
+Navigation tests check header alignment at eight widths from 320 to 1512 px. They cover the profile dropdown, keyboard focus, outside clicks, sign-out retries, and the full-screen drawer. They also check public links, the black **Order now** button, and the footer.
 
 `npm --prefix frontend run build` writes the static build to `frontend/dist/`.
 

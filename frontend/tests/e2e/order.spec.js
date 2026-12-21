@@ -24,7 +24,7 @@ async function openCart(page) {
 }
 
 async function openOrderHistory(page) {
-  await openMobileMenu(page);
+  await page.getByRole('button', { name: 'Profile menu' }).click();
   await page.getByRole('navigation', { name: 'Account navigation' })
     .getByRole('link', { name: 'My orders', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'My orders', level: 1 })).toBeVisible();
@@ -217,6 +217,12 @@ test('staff can create, edit, mark sold out, restore, and delete a dish', async 
   const name = `Playwright Bowl ${suffix}`;
   const updatedName = `Playwright Updated Bowl ${suffix}`;
   await signInAsStaff(page);
+  await page.getByRole('button', { name: 'Profile menu' }).click();
+  const account = page.getByRole('navigation', { name: 'Account navigation' });
+  await expect(account.getByRole('link')).toHaveCount(1);
+  await expect(account.getByRole('link', { name: 'Staff' })).toHaveAttribute('href', '#/admin');
+  await expect(account.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   const menu = page.getByRole('region', { name: 'Menu management' });
   await menu.getByRole('button', { name: 'Add menu item' }).click();
