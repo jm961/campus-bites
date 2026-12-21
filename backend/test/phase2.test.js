@@ -117,6 +117,15 @@ function assertError(response, status, code) {
   assert.equal(response.body.error.code, code);
 }
 
+function assertHostedSessionCookie(response) {
+  const [pair, ...attributes] = response.headers.get('set-cookie').split('; ');
+  assert.ok(pair.startsWith(`${cookieName}=`));
+  for (const attribute of ['Path=/', 'HttpOnly', 'Secure', 'SameSite=None', 'Partitioned']) {
+    assert.ok(attributes.includes(attribute), `Missing session cookie attribute: ${attribute}`);
+  }
+  assert.ok(!attributes.some((attribute) => /^Domain=/i.test(attribute)));
+}
+
 test('signup normalizes credentials and only creates customers', async () => {
   const client = makeClient();
   const credentials = account('  Campus Student  ');
@@ -130,13 +139,7 @@ test('signup normalizes credentials and only creates customers', async () => {
   assert.equal(response.status, 201);
   const { user } = response.body;
   assert.deepEqual(user, { id: user.id, name: 'Campus Student', email: credentials.email, role: 'customer' });
-  const setCookie = response.headers.get('set-cookie');
-  assert.ok(setCookie.startsWith(`${cookieName}=`));
-  assert.match(setCookie, /; Path=\//);
-  assert.match(setCookie, /; HttpOnly/);
-  assert.match(setCookie, /; Secure/);
-  assert.match(setCookie, /; SameSite=Strict/);
-  assert.doesNotMatch(setCookie, /; Domain=/i);
+  assertHostedSessionCookie(response);
   const token = client.cookie.slice(cookieName.length + 1);
   const { rows: [session] } = await database.pool.query('SELECT token_hash FROM sessions WHERE user_id = $1', [user.id]);
   assert.equal(session.token_hash, createHash('sha256').update(token).digest('hex'));
@@ -299,8 +302,11 @@ test('rejects invalid credentials and expired or revoked sessions', async () => 
   const login = await client.request('/auth/login', { method: 'POST', body: { email, password } });
   assert.equal(login.status, 200);
   assert.deepEqual(login.body, { user });
+  assertHostedSessionCookie(login);
   const liveCookie = client.cookie;
-  assert.equal((await client.request('/auth/logout', { method: 'POST' })).status, 204);
+  const logout = await client.request('/auth/logout', { method: 'POST' });
+  assert.equal(logout.status, 204);
+  assertHostedSessionCookie(logout);
   assert.equal(client.cookie, undefined);
   assertError(await client.request('/auth/session', { cookie: liveCookie }), 401, 'AUTH_REQUIRED');
 });

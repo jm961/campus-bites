@@ -38,7 +38,14 @@ function authenticationRequired() {
 export function createAuth({ db, cookieSecure, credentialLimiter }) {
   const router = Router();
   const cookieName = `${cookieSecure ? '__Host-' : ''}campus-bites-session`;
-  const cookieOptions = { httpOnly: true, sameSite: 'strict', secure: cookieSecure, path: '/' };
+  // GitHub Pages and Railway are cross-site. Local development uses same-site HTTP.
+  const cookieOptions = {
+    httpOnly: true,
+    secure: cookieSecure,
+    sameSite: cookieSecure ? 'none' : 'strict',
+    partitioned: cookieSecure,
+    path: '/',
+  };
   const credentialMiddleware = credentialLimiter ? [credentialLimiter] : [];
 
   async function requireAuth(request, response, next) {
