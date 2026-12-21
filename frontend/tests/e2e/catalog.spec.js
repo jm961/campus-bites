@@ -22,6 +22,17 @@ test('each library photo loads on its dish and all four filters show the right i
     const names = items.filter((item) => item.category === category).map((item) => item.name);
     await expect(menu.getByRole('heading', { level: 3 })).toHaveText(names);
   }
+
+  await menu.getByRole('button', { name: 'Mains', exact: true }).click();
+  const shawarma = menu.getByRole('listitem').filter({ hasText: 'Beef Shawarma Wrap' });
+  for (const width of [320, 390, 620, 960]) {
+    await page.setViewportSize({ width, height: 844 });
+    const actions = await Promise.all(['Favorite', 'Customize', 'Add'].map((action) =>
+      shawarma.getByLabel(`${action} Beef Shawarma Wrap`, { exact: true }).boundingBox()
+    ));
+    expect(new Set(actions.map((box) => Math.round(box.y))).size).toBe(1);
+    expect(actions[2].x + actions[2].width).toBeLessThanOrEqual(width);
+  }
 });
 
 test('a failed photo leaves the dish orderable and recovers when revisiting the menu', async ({ page }) => {

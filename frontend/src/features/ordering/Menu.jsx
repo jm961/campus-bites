@@ -8,20 +8,20 @@ import { categoryCover, dishPath, isAvailableDish, menuSortOptions, selectMenuIt
 import { requiresCustomization } from '../../lib/modifiers.js';
 import MenuImage from './MenuImage.jsx';
 
-const menuButton = 'inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-full border bg-transparent px-[0.8rem] py-[0.35rem] text-[0.88rem] font-bold transition-colors duration-[160ms] ease-[ease] motion-reduce:transition-none';
+const menuButton = 'inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-full border bg-transparent px-2 min-[1060px]:px-[0.8rem] py-[0.35rem] text-[0.88rem] font-bold transition-colors duration-[160ms] ease-[ease] motion-reduce:transition-none';
 
-const photoClasses = 'aspect-[4/5] h-auto w-full rounded-[0.55rem] bg-[#eae2d1] object-cover min-[541px]:aspect-[4/3]';
+const photoClasses = 'aspect-square h-auto w-full rounded-[0.55rem] bg-[#eae2d1] object-cover min-[620px]:aspect-[4/3]';
 
 function MenuItem({ item, quantity, onChangeQuantity, prioritizeImage, submitting, actions, detailState }) {
   const available = isAvailableDish(item);
   const canCustomize = available && item.modifierGroups?.length > 0;
 
   return (
-    <li className="grid min-w-0 grid-cols-[minmax(5rem,34%)_minmax(0,1fr)] items-start gap-3 border-b border-rule pb-[0.85rem] min-[541px]:flex min-[541px]:flex-col min-[541px]:items-stretch">
+    <li className="grid min-w-0 grid-cols-[minmax(5rem,36%)_minmax(0,1fr)] items-center gap-3 border-b border-rule pb-[0.85rem] min-[620px]:flex min-[620px]:flex-col min-[620px]:items-stretch">
       <Link to={dishPath(item.id)} state={detailState} aria-label={`View ${item.name}`} className="group block overflow-hidden rounded-[0.55rem]">
         <MenuImage item={item} className={`${photoClasses} motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-[1.035]`} prioritizeImage={prioritizeImage} />
       </Link>
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-[0.55rem]">
+      <div className="contents min-w-0 flex-1 flex-col justify-between gap-[0.55rem] min-[620px]:flex">
         <div>
           <h3 className="font-heading text-[clamp(1.5rem,2.55vw,2.12rem)] leading-[1.03] font-bold">
             <Link className="group inline-flex items-start gap-1.5 no-underline hover:text-brand hover:underline" to={dishPath(item.id)} state={detailState}>
@@ -30,7 +30,7 @@ function MenuItem({ item, quantity, onChangeQuantity, prioritizeImage, submittin
           </h3>
           <p className="mt-[0.3rem] text-[0.9rem] leading-[1.46] text-muted">{item.description}</p>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-[0.35rem] font-[750] tabular-nums">
+        <div className="col-span-full flex flex-wrap items-center justify-between gap-[0.35rem] font-[750] tabular-nums">
           <span>{formatPrice(item.priceCents)}</span>
           <div className="flex flex-wrap items-center gap-1">
             {actions}
@@ -60,7 +60,7 @@ export function MenuGrid({ items, cart, submitting, onChangeQuantity, itemAction
     : pathname === '/order' ? { menuSearch } : state;
 
   return (
-    <ul className="grid grid-cols-1 list-none gap-[clamp(0.85rem,2.2vw,1.6rem)] min-[541px]:grid-cols-2 min-[960px]:grid-cols-3" role="list">
+    <ul className="grid grid-cols-1 list-none gap-[clamp(0.85rem,2.2vw,1.6rem)] min-[620px]:grid-cols-2 min-[960px]:grid-cols-3" role="list">
       {items.map((item, index) => (
         <MenuItem
           key={item.id}

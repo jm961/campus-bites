@@ -66,9 +66,9 @@ The original Phase 1 screenshots appear on page 4 of the [Phase 1 report](docs/C
 | --- | --- | --- |
 | ![Weekly Beirut hours and lead time from pickup settings](docs/screenshots/phase2-contact.png) | ![Customer nutrition cards and dietary filters](docs/screenshots/phase2-nutrition.png) | ![Choose the guest cart or the previously saved cart](docs/screenshots/phase2-cart-choice.png) |
 
-| Mobile navigation | Mobile footer |
-| --- | --- |
-| ![Full-screen mobile drawer with storefront and account links](docs/screenshots/mobile-navigation.png) | ![Dark mobile footer with pickup details, page links, account links, and project sharing](docs/screenshots/mobile-footer.png) |
+| Mobile menu | Mobile navigation | Mobile footer |
+| --- | --- | --- |
+| ![Mobile dish cards with price and ordering actions below each photo and description](docs/screenshots/phase2-mobile-menu.png) | ![Full-screen mobile drawer with storefront and account links](docs/screenshots/mobile-navigation.png) | ![Dark mobile footer with pickup details, page links, account links, and project sharing](docs/screenshots/mobile-footer.png) |
 
 | Favorites | Pickup FAQ |
 | --- | --- |
@@ -191,6 +191,10 @@ The automated suite has **105 tests**. The browser suite uses an isolated API an
 | Playwright | 44 | 22 scenarios at desktop and mobile sizes, including every menu photo, image failure recovery, dessert ordering and staff photo changes |
 
 ### Hosted verification on 21 December 2026
+
+The [menu release](https://github.com/jm961/campus-bites/actions/runs/50877232085) preserved all five original dish records. We checked the four categories and all 17 photos in WebKit at widths from 320 to 1440 pixels. The staff editor previewed a different dessert photo and restored the original when we cancelled the edit.
+
+On mobile, a guest added a Double Chocolate Brownie and an Iced Spanish Latte with an extra espresso shot. The cart survived registration and a checkout reload. The receipt showed **$9.15**. We cancelled the demo order from the pickup pass and verified that the meal plan still had all five swipes.
 
 The [deployment workflow](https://github.com/jm961/campus-bites/actions/runs/50869841707) passed. We used WebKit against the deployed GitHub Pages site and Railway API. The checks covered 27 pages at five widths, plus the order details, pickup pass and group cart through their respective workflows.
 
