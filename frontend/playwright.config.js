@@ -10,7 +10,7 @@ const baseURL = new URL(base, frontendUrl).href;
 export default defineConfig({
   testDir: './tests/e2e',
   workers: 2,
-  globalTimeout: 120_000,
+  globalTimeout: process.env.CI ? 300_000 : 120_000,
   use: {
     baseURL,
     channel: process.env.CAMPUS_BITES_BROWSER_CHANNEL,
