@@ -2,7 +2,9 @@
 
 Campus Bites is a pickup ordering application for a fictional campus café. Customers can customize lunch, choose a pickup time, and check in with an order pass. They can order with a group or redeem a demo meal swipe. Staff manage the menu, kitchen preparation, pickup capacity, and handoff.
 
-[Source repository](https://github.com/jm961/campus-bites) · [Phase 1 report](docs/CSCI426-Phase-1-Report.pdf) · [Phase 2 report](docs/CSCI426-Phase-2-Report.pdf)
+[Live menu](https://jm961.github.io/campus-bites/#/order) · [API health](https://campus-bites-production.up.railway.app/api/health) · [Source repository](https://github.com/jm961/campus-bites) · [Phase 1 report](docs/CSCI426-Phase-1-Report.pdf) · [Phase 2 report](docs/CSCI426-Phase-2-Report.pdf)
+
+To try the live app, add a dish to your cart and sign in or create a customer account at checkout. Choose **Demo payment** to place an order without a charge. You can cancel it from **Pickup pass** while its status is **Received**.
 
 ## Run locally
 
@@ -142,15 +144,17 @@ Use a local PostgreSQL test connection whose role can create databases. The API 
 
 `npm --prefix frontend run build` writes the static build to `frontend/dist/`.
 
-Local verification passed 68 tests across 23 frontend unit, 7 backend unit, 18 PostgreSQL HTTP API, and 20 Playwright browser cases. The production build and database migration upgrade also passed.
+The automated suite covers 68 cases across 23 frontend unit tests, 7 backend unit tests, 18 PostgreSQL HTTP API tests, and 20 Playwright browser cases. The API tests check the hosted cookie attributes on signup, sign-in, and sign-out. The browser tests use a local same-site API.
+
+On the live site in Safari 27.2 for macOS, we created a customer account, signed out, and added a drink as a guest. Signing in at checkout returned us to the same cart. After a full reload, we placed the demo order, reopened its receipt, canceled it from the pickup pass, and signed out.
 
 ## Deploy to GitHub Pages and Railway
 
-Deploy the React frontend to GitHub Pages and the Express API and PostgreSQL database to Railway.
+GitHub Pages serves the React frontend. Railway runs Express and PostgreSQL. The two sites use their default HTTPS domains. In production, the API sets and clears a host-only session cookie with `HttpOnly`, `Secure`, `SameSite=None`, and `Partitioned`. This lets the browser keep the API session scoped to the site where the customer signed in. For Safari, use [26.2 or later with partitioned cookie support](https://webkit.org/blog/17640/webkit-features-for-safari-26-2/). Local HTTP development keeps `SameSite=Strict`.
 
 1. In the Railway dashboard, create a PostgreSQL 18 service and an API service. Set the API service **Root Directory** to `/backend` so it builds with the backend Dockerfile. Set `DATABASE_URL` to the private Postgres service reference, such as `${{Postgres.DATABASE_URL}}`. Railway supplies `PORT`. Set the pre-deploy command to `npm run db:migrate` and the healthcheck path to `/api/health` with a 120-second timeout. Set the watch pattern to `/backend/**`.
-2. Use two HTTPS hostnames under a domain you control, for example `campus-bites.example.com` for GitHub Pages and `api.campus-bites.example.com` for Railway. Add the DNS records provided by both hosts. Set `APP_ORIGINS` on the API to the exact frontend origin, such as `https://campus-bites.example.com`, and `TRUST_PROXY=1` for the single Railway proxy hop.
-3. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** and configure the frontend custom domain. Add the repository Actions variable `VITE_API_URL` with the HTTPS API origin. The [Pages workflow](.github/workflows/pages.yml) tests against PostgreSQL, builds the frontend with the public API URL, and deploys `frontend/dist/`.
+2. Generate a public HTTPS domain for the Railway API. Set `APP_ORIGINS=https://jm961.github.io` to match the frontend origin without the repository path. Set `TRUST_PROXY=1` for the single Railway proxy hop.
+3. In GitHub, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. Add the repository Actions variable `VITE_API_URL=https://campus-bites-production.up.railway.app`. The [Pages workflow](.github/workflows/pages.yml) tests against PostgreSQL, builds the frontend with the public API URL, and deploys `frontend/dist/`.
 4. Run `npm run admin:create` in the API service with temporary `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` environment variables. Verify API health, signup, an order, and the staff pickup flow from the hosted frontend.
 
 An API service already configured to read `/backend/railway.toml` can still use that file until Railway ends TOML config support on January 1, 2027. New services use the dashboard setup above. [Railway configuration reference](https://docs.railway.com/config-as-code)
