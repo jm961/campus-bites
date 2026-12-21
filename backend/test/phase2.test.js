@@ -2,39 +2,25 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { after, before, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { createApp } from '../src/app.js';
 import { createAdminAccount } from '../src/auth/accounts.js';
-import { createDatabase } from '../src/db/client.js';
+import { migrateDatabase } from '../src/db/migrate.js';
+import { createMenuItemSchema } from '../src/menu/validation.js';
+import { createTestDatabase } from './support/test-database.js';
 
 const frontendOrigin = 'https://campus-bites.example';
 const cookieName = '__Host-campus-bites-session';
 const testPassword = 'temporary campus bites password';
 const wrap = { itemId: 'chicken-wrap', expectedPriceCents: 950, quantity: 1 };
 const lemonade = { itemId: 'mint-lemonade', expectedPriceCents: 350, quantity: 1 };
-const testDatabaseName = `campus_bites_api_${randomBytes(8).toString('hex')}`;
-const migrationsFolder = fileURLToPath(new URL('../drizzle/', import.meta.url));
 
-let setupPool;
 let database;
-let databaseCreated = false;
 let server;
 let apiUrl;
 
 before(async () => {
-  const connectionString = process.env.TEST_DATABASE_URL;
-  assert.ok(connectionString, 'Set TEST_DATABASE_URL to a PostgreSQL URL whose user can create a temporary database.');
-
-  const setup = createDatabase(connectionString);
-  setupPool = setup.pool;
-  await setupPool.query(`CREATE DATABASE ${testDatabaseName}`);
-  databaseCreated = true;
-
-  const testUrl = new URL(connectionString);
-  testUrl.pathname = `/${testDatabaseName}`;
-  database = createDatabase(testUrl.href);
-  await migrate(database.db, { migrationsFolder });
+  database = await createTestDatabase();
+  await migrateDatabase(database.db);
   server = createApp({
     db: database.db,
     allowedOrigins: [frontendOrigin],
@@ -51,12 +37,7 @@ after(async () => {
       await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     }
   } finally {
-    try {
-      await database?.pool.end();
-      if (databaseCreated) await setupPool.query(`DROP DATABASE ${testDatabaseName}`);
-    } finally {
-      await setupPool?.end();
-    }
+    await database?.close();
   }
 });
 
@@ -125,6 +106,54 @@ function assertHostedSessionCookie(response) {
   }
   assert.ok(!attributes.some((attribute) => /^Domain=/i.test(attribute)));
 }
+
+test('a fresh menu exposes all 17 photographed dishes, with unreviewed recipes limited to ingredients', async () => {
+  const response = await makeClient().request('/menu', { origin: null });
+  assert.equal(response.status, 200);
+  const { items, categories, photos } = response.body;
+  assert.deepEqual(categories, ['Mains', 'Sides', 'Drinks', 'Desserts']);
+  assert.deepEqual(categories.map((category) => items.filter((item) => item.category === category).length), [7, 3, 4, 3]);
+  assert.equal(items.length, 17);
+  assert.equal(photos.length, items.length);
+  const labels = new Map(photos.map(({ key, label }) => [key, label]));
+  const { rows: [stored] } = await database.pool.query(`
+    SELECT enum_range(NULL::menu_category)::text[] AS categories,
+      enum_range(NULL::menu_image_key)::text[] AS keys
+  `);
+  assert.deepEqual(stored.categories, categories);
+  assert.deepEqual(stored.keys, [...labels.keys()]);
+  const original = new Set(['chicken-wrap', 'falafel-bowl', 'smash-burger', 'zaatar-fries', 'mint-lemonade']);
+  for (const item of items) {
+    createMenuItemSchema.parse(item);
+    assert.equal(item.imageKey, item.id);
+    assert.equal(labels.get(item.id), item.name);
+    if (original.has(item.id)) continue;
+    assert.equal(item.isAvailable, true);
+    assert.equal(item.featuredOrder, null);
+    assert.ok(item.modifierGroups.every(({ minSelections }) => minSelections === 0));
+    const { ingredients, ...claims } = item.nutrition;
+    assert.ok(ingredients.length > 0);
+    assert.deepEqual(claims, { serving: null, calories: null, proteinGrams: null, allergens: [], dietaryTags: [] });
+  }
+  assert.deepEqual(items.find(({ id }) => id === 'chocolate-brownie').modifierGroups, []);
+});
+
+test('staff can select and change bundled photos, while unrecognized photos are rejected', async () => {
+  const staff = await admin();
+  const input = { ...menuItem('photo-test-cookie', 'Photo Test Cookie'), category: 'Desserts', imageKey: 'chocolate-cookie' };
+  const path = `/admin/menu/${input.id}`;
+  const created = await staff.request('/admin/menu', { method: 'POST', body: input });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.item.imageKey, 'chocolate-cookie');
+  const updated = await staff.request(path, { method: 'PATCH', body: { imageKey: 'pistachio-knefeh' } });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.body.item.imageKey, 'pistachio-knefeh');
+  assertError(await staff.request(path, { method: 'PATCH', body: { imageKey: 'missing-photo' } }), 400, 'VALIDATION_ERROR');
+  const menu = (await makeClient().request('/menu')).body;
+  assert.equal(menu.items.find(({ id }) => id === input.id).imageKey, 'pistachio-knefeh');
+  assert.equal(menu.photos.length, 17);
+  assert.equal((await staff.request(path, { method: 'DELETE' })).status, 204);
+});
 
 test('signup normalizes credentials and only creates customers', async () => {
   const client = makeClient();
@@ -294,6 +323,38 @@ test('meal swipes debit once on checkout and refund once on received-order cance
   assert.equal(refunded.balance, 5);
   assert.equal(refunded.ledger.length, 1);
   assert.ok(refunded.ledger[0].refundedAt);
+});
+
+test('desserts are available for regular checkout but cannot replace or extend a meal swipe', async () => {
+  const { client } = await customer('Dessert Customer');
+  const main = { itemId: 'shish-tawook', expectedPriceCents: 1190, quantity: 1 };
+  const side = { itemId: 'fattoush', expectedPriceCents: 450, quantity: 1 };
+  const drink = { itemId: 'iced-latte', expectedPriceCents: 450, quantity: 1 };
+  const extraShot = { ...drink, expectedPriceCents: 525, modifiers: [{ groupId: 'espresso', optionId: 'extra-shot' }] };
+  const dessert = { itemId: 'chocolate-brownie', expectedPriceCents: 390, quantity: 1 };
+  const swipe = (...items) => client.request('/orders', { method: 'POST', body: { ...checkout(...items), paymentMethod: 'meal_swipe' } });
+  const before = (await client.request('/meal-plan')).body;
+  assert.deepEqual(before.eligibleCombo, { cost: 1, categories: ['Mains', 'Sides', 'Drinks'] });
+  assertError(await swipe(main, side, dessert), 409, 'MEAL_PLAN_INELIGIBLE');
+  assertError(await swipe(main, side, drink, dessert), 409, 'MEAL_PLAN_INELIGIBLE');
+  assertError(await swipe(main, side, extraShot), 409, 'MEAL_PLAN_INELIGIBLE');
+  assert.deepEqual((await client.request('/orders')).body.orders, []);
+
+  const placed = await client.request('/orders', { method: 'POST', body: checkout(dessert, extraShot) });
+  assert.equal(placed.status, 201, placed.body.error?.message);
+  assert.equal(placed.body.order.paymentMethod, 'demo');
+  const { items, totalCents } = placed.body.order;
+  assert.equal(items.find(({ itemId }) => itemId === dessert.itemId).name, 'Double Chocolate Brownie');
+  assert.equal(items.find(({ itemId }) => itemId === drink.itemId).modifiers[0].priceCents, 75);
+  assert.equal(totalCents, 915);
+  assert.deepEqual((await client.request('/meal-plan')).body, before);
+
+  const combo = await swipe(main, side, drink);
+  assert.equal(combo.status, 201, combo.body.error?.message);
+  assert.equal(combo.body.order.paymentMethod, 'meal_swipe');
+  const after = (await client.request('/meal-plan')).body;
+  assert.equal(after.balance, before.balance - 1);
+  assert.deepEqual(after.ledger.map(({ orderId }) => orderId), [combo.body.order.id]);
 });
 
 test('rejects invalid credentials and expired or revoked sessions', async () => {

@@ -1,9 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createApp } from '../../src/app.js';
 import { createAdminAccount } from '../../src/auth/accounts.js';
-import { createDatabase } from '../../src/db/client.js';
 import { migrateDatabase } from '../../src/db/migrate.js';
+import { createTestDatabase } from './test-database.js';
 
 function requireEnvironment(name) {
   const value = process.env[name];
@@ -20,7 +19,6 @@ function readLocalOrigin(name) {
   return url;
 }
 
-const connectionString = requireEnvironment('TEST_DATABASE_URL');
 const apiUrl = readLocalOrigin('CAMPUS_BITES_E2E_API_ORIGIN');
 const frontendUrl = readLocalOrigin('CAMPUS_BITES_E2E_FRONTEND_ORIGIN');
 const staff = {
@@ -29,20 +27,12 @@ const staff = {
   password: requireEnvironment('CAMPUS_BITES_E2E_STAFF_PASSWORD'),
 };
 
-const databaseName = `campus_bites_e2e_${randomUUID().replaceAll('-', '')}`;
-const control = createDatabase(connectionString);
-const databaseUrl = new URL(connectionString);
-databaseUrl.pathname = `/${databaseName}`;
-
-let databaseCreated = false;
 let fixture;
 let server;
 let cleanup;
 
 async function start() {
-  await control.pool.query(`CREATE DATABASE "${databaseName}"`);
-  databaseCreated = true;
-  fixture = createDatabase(databaseUrl.toString());
+  fixture = await createTestDatabase();
   await migrateDatabase(fixture.db);
   await createAdminAccount(fixture.db, staff);
 
@@ -66,12 +56,7 @@ function stop() {
         await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
       }
     } finally {
-      try {
-        await fixture?.pool.end();
-        if (databaseCreated) await control.pool.query(`DROP DATABASE "${databaseName}"`);
-      } finally {
-        await control.pool.end();
-      }
+      await fixture?.close();
     }
   })();
   return cleanup;

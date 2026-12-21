@@ -1,9 +1,9 @@
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
-import { MENU_CATEGORIES } from '../db/core-schema.js';
 import { HttpError } from '../errors.js';
+import { MEAL_CATEGORIES } from '../menu/catalog.js';
 import { mealPlanAccounts, mealPlanLedger } from './schema.js';
 
-const eligibleCombo = { cost: 1, categories: [...MENU_CATEGORIES] };
+const eligibleCombo = { cost: 1, categories: MEAL_CATEGORIES };
 
 async function ensureAccount(db, userId) {
   await db.insert(mealPlanAccounts).values({ userId }).onConflictDoNothing({ target: mealPlanAccounts.userId });

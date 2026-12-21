@@ -6,6 +6,19 @@ Campus Bites is a pickup ordering application for a fictional campus café. Cust
 
 To try the live app, add a dish to your cart and sign in or create a customer account at checkout. Choose **Demo payment** to place an order without a charge. You can cancel it from **Pickup pass** while its status is **Received**.
 
+## Explore the menu
+
+The sample café has **17 dishes**. Choose a photo on Home to jump to a category, or search and sort the whole menu on Order. Each category uses a photo from an available dish. Dish photos also appear in the cart, order summary, group menu, meal builder, nutrition guide and staff tools.
+
+| Category | Dishes | Examples |
+| --- | ---: | --- |
+| [Mains](https://jm961.github.io/campus-bites/#/order?category=Mains) | 7 | Shish Tawook Plate, Grilled Halloumi Sandwich, Beef Shawarma Wrap |
+| [Sides](https://jm961.github.io/campus-bites/#/order?category=Sides) | 3 | Fattoush, Hummus & Pita, Za’atar Fries |
+| [Drinks](https://jm961.github.io/campus-bites/#/order?category=Drinks) | 4 | Berry Smoothie, Peach Iced Tea, Iced Spanish Latte |
+| [Desserts](https://jm961.github.io/campus-bites/#/order?category=Desserts) | 3 | Pistachio Knefeh, Double Chocolate Brownie, Chocolate Chip Cookie |
+
+One swipe covers a main, a side and a drink without extras. Choose **Demo payment** for desserts or customized orders. Try adding an extra espresso shot to an iced latte. The 12 new recipes list their ingredients while nutritional values, allergens and dietary tags await staff review.
+
 ## Run locally
 
 Use Node.js 22.12 or later, npm, and PostgreSQL 18. The frontend and backend each have a package and lockfile. Run the setup commands from the repository root.
@@ -39,11 +52,15 @@ To demonstrate the workflow, add a dish to **Cart** and choose a pickup time in 
 
 ## Screenshots
 
+| Browse by category | Staff photo library |
+| --- | --- |
+| ![Four photo links and the staff’s featured dishes](docs/screenshots/phase2-categories.png) | ![Photo selection, preview and search in the menu editor](docs/screenshots/phase2-library.png) |
+
 The original Phase 1 screenshots appear on page 4 of the [Phase 1 report](docs/CSCI426-Phase-1-Report.pdf).
 
 | Customer checkout | Staff workspace | Mobile order details |
 | --- | --- | --- |
-| ![Customer checkout with the next pickup estimate and order note](docs/screenshots/phase2-checkout.png) | ![Staff menu availability and scheduled pickup queue](docs/screenshots/phase2-staff.png) | ![Mobile receipt showing the updated pickup time after a kitchen delay](docs/screenshots/phase2-my-orders-mobile.png) |
+| ![Customer checkout with the next pickup estimate and order note](docs/screenshots/phase2-checkout.png) | ![Staff menu search, dish thumbnails and a received order](docs/screenshots/phase2-staff.png) | ![Mobile receipt showing the updated pickup time after a kitchen delay](docs/screenshots/phase2-my-orders-mobile.png) |
 
 | Café hours | Ingredients and nutrition | Cart choice on sign-in |
 | --- | --- | --- |
@@ -130,6 +147,14 @@ The dark footer lists Order alongside the other storefront links. It shows the c
 - **Groups and meal swipes.** A group has up to four people and a 24-hour invite. Each member changes their own dishes, and the host submits one scheduled pickup. A demo meal plan starts with five swipes. An eligible order contains one base main, one side, and one drink. Cancelling a received swipe order restores the swipe and keeps its original redemption in the ledger.
 - **Catalog and receipts.** Staff edit dishes and mark them sold out. Checkout validates current catalog prices and customizations. Stored receipts keep purchased names, prices, quantities, and modifier selections. The expanded workflows are stored through versioned migrations. [Workflow migration](backend/drizzle/0003_campus_dining_workflows.sql)
 
+### Managing dish photos
+
+Under **Staff → Menu management**, search for a dish, then choose **Edit** or **Add menu item**. Search the photo library, check the preview and save. The selected photo stays selected when a search hides it. **No photo** clears the choice. Removing a dish keeps its photo available to other dishes.
+
+The [catalog](backend/src/menu/catalog.js) supplies categories and labeled photo keys to request validation and `GET /api/menu`. Each dish uses one 640 × 480 WebP under 100 KB. The menu loads the first row eagerly and defers the remaining images. An unavailable image falls back to a utensil icon without disabling ordering.
+
+The [menu migration](backend/drizzle/0004_expand_cafe_menu.sql) adds 12 items with new IDs and leaves existing rows untouched. For future additions to the library, publish the WebP under `frontend/public/images/` before deploying its new catalog key and database migration. Staff can assign an existing photo without a deployment.
+
 ## How it works
 
 - **React and React Router** render the frontend. Hash routes work under a static site subpath.
@@ -155,14 +180,15 @@ Navigation tests check header alignment at eight widths from 320 to 1512 px. The
 
 `npm --prefix frontend run build` writes the static build to `frontend/dist/`.
 
-The automated suite has **93 tests**. The browser suite uses an isolated API and database. Tests simulate unavailable responses in the browser so changing global settings cannot pause another worker’s orders. API tests exercise actual database changes, including pause, slot capacity and cancellation.
+The automated suite has **105 tests**. The browser suite uses an isolated API and database. Tests simulate unavailable responses in the browser so changing global settings cannot pause another worker’s orders. API tests exercise actual database changes, including pause, slot capacity and cancellation.
 
 | Suite | Cases | Examples |
 | --- | ---: | --- |
-| Frontend unit | 29 | Cart ownership, checkout retries, nutrition review and Beirut hours |
+| Frontend unit | 31 | Category photos, search, cart ownership, checkout retries, recipe review and Beirut hours |
 | Backend unit | 7 | Modifier rules and pickup scheduling |
-| PostgreSQL API | 19 | Role checks, transaction rollback, booking capacity and unreviewed claims |
-| Playwright | 38 | 19 scenarios at each of two viewport sizes, including separate customer and staff sessions |
+| PostgreSQL API | 22 | Menu metadata, photo validation, customizations, dessert checkout, swipe eligibility and rollback |
+| PostgreSQL migration | 1 | Preserve staff changes, deleted dishes and existing IDs when upgrading the five-dish menu |
+| Playwright | 44 | 22 scenarios at desktop and mobile sizes, including every menu photo, image failure recovery, dessert ordering and staff photo changes |
 
 ### Hosted verification on 21 December 2026
 
@@ -191,7 +217,7 @@ An API service already configured to read `/backend/railway.toml` can still use 
 
 - Original UI and sample menu for CSCI426 Advanced Web Programming, Phases 1 and 2.
 - The [Campus Bites logo](frontend/public/campus-bites-mark.png) and [favicon](frontend/public/campus-bites-icon.png) use a bitten burger mark created with OpenAI ImageGen.
-- The food photographs in [`frontend/public/images`](frontend/public/images) were generated for this project using OpenAI ImageGen and compressed to WebP. They depict sample menu items.
+- The food and café images in [`frontend/public/images`](frontend/public/images) were generated for this project using OpenAI ImageGen and compressed to WebP. They depict sample menu items.
 - [Barlow Condensed](frontend/public/licenses/barlow-condensed.txt) and [DM Sans](frontend/public/licenses/dm-sans.txt) are distributed under the SIL Open Font License. [Lucide icons](frontend/public/licenses/lucide-react.txt) ship with their license notices.
 
 <details>
@@ -210,5 +236,32 @@ An API service already configured to read `/backend/railway.toml` can still use 
 **Za’atar Fries** — Casual café dish photo, golden crispy thick-cut za'atar dusted French fries in a red-and-white checkered paper-lined basket, tiny ramekin of garlic dip, warm olive brown café tabletop, café window sunlight with shadows. 4:3 landscape, close centered at 45 degrees from above, complete dish comfortably in central crop, premium true-to-life restaurant menu editorial. No text or logos.
 
 **Mint Lemonade** — Casual café drink photo, clear glass of iced cloudy lemon lemonade with visible mint leaves, ice and a lemon wheel, on beige café table, warm afternoon café window sunlight with shadows. 4:3 landscape, centered at a low angled tabletop view, premium true-to-life restaurant menu editorial. No text or logos.
+
+**New dish images**
+
+Each image uses the following direction followed by its subject below.
+
+> Create one photorealistic restaurant menu photograph, horizontal 4:3 frame, a single serving. Natural warm side light through a café window with dappled soft leaf shadows on a pale warm beige limestone counter. Rich, authentic textures and vibrant natural colors, appetizing, casual contemporary Lebanese student café editorial, shot from a slight angle above at 40 degrees with a 50mm lens. Center the food, tight composition for a square or portrait crop, give the serving breathing room, clear focus on the subject. No typography, logos, packaging labels, people, other dishes, graphics, extra borders or watermarks. Subject:
+
+- [shish-tawook.webp](frontend/public/images/shish-tawook.webp) — Shish Tawook Plate. Two skewers of succulent flame-charred cubes of orange-red marinated chicken on Lebanese vermicelli rice, grilled tomato, a small well of white toum and pickles on a cream plate.
+- [halloumi-sandwich.webp](frontend/public/images/halloumi-sandwich.webp) — Grilled Halloumi Sandwich. A toasted sesame ciabatta sandwich cut into two halves, grill-striped white halloumi slabs, sliced tomato, fresh mint and olive tapenade peeking out, resting together on crinkled brown parchment.
+- [pesto-pasta.webp](frontend/public/images/pesto-pasta.webp) — Chicken Pesto Pasta. A low cream bowl of spiral fusilli glistening with green basil pesto, sliced grilled chicken, halved red cherry tomatoes and parmesan shavings, one fresh basil sprig.
+- [beef-shawarma.webp](frontend/public/images/beef-shawarma.webp) — Beef Shawarma Wrap. Thin Lebanese pita rolled around browned, spiced shaved beef, tahini, pink pickled turnips, tomatoes, parsley and onions, cut into two halves with ends facing camera, partly wrapped in plain kraft paper.
+- [fattoush.webp](frontend/public/images/fattoush.webp) — Fattoush. A heaped small bowl of crisp romaine, cucumber, red tomatoes, radish discs, mint and toasted golden pita shards dusted with sumac, glistening lemon dressing.
+- [hummus-pita.webp](frontend/public/images/hummus-pita.webp) — Hummus & Pita. A low terracotta dish of smooth hummus swirled in a spiral with a pool of golden olive oil, a few whole chickpeas, paprika and parsley, three warm triangular flatbread wedges nestled behind.
+- [iced-latte.webp](frontend/public/images/iced-latte.webp) — Iced Spanish Latte. One short, wide clear tumbler fully in frame, cloudy caramel espresso swirls through cold milk, condensed milk at base, glossy ice cubes, condensation, no lid or straw.
+- [berry-smoothie.webp](frontend/public/images/berry-smoothie.webp) — Berry Smoothie. One squat rounded clear glass filled with a rich thick pink-purple berry yogurt smoothie, tiny berry flecks, a strawberry slice and blueberries on top. Whole glass fully visible.
+- [peach-tea.webp](frontend/public/images/peach-tea.webp) — Peach Iced Tea. A single low clear tumbler filled with amber iced tea and clear ice cubes, crescent fresh peach slices inside the glass, sprig of mint, condensation. Whole glass fully visible.
+- [pistachio-knefeh.webp](frontend/public/images/pistachio-knefeh.webp) — Pistachio Knefeh. One thick rectangular slice of Lebanese cheese knefeh with a fine golden orange semolina crust, melted white cheese layer and syrup shine, crowned with chopped vivid green pistachios, on a cream plate.
+- [chocolate-brownie.webp](frontend/public/images/chocolate-brownie.webp) — Double Chocolate Brownie. A thick square of dark fudgy brownie with cracked top and dark chocolate chunks, a few crumbs on a small stoneware saucer.
+- [chocolate-cookie.webp](frontend/public/images/chocolate-cookie.webp) — Chocolate Chip Cookie. One thick golden bakery cookie broken into two overlapping halves, soft crumb and rich semi-molten chocolate chips, on parchment.
+
+**Café scenes**
+
+> One authentic editorial photograph for a Lebanese campus café website. Horizontal landscape 3:2 frame, warm window light, natural rich color, tactile materials and soft leaf shadows, subtle film grain. Avoid any legible writing, lettering, signs, labels, logos, or watermarks.
+
+- [cafe-counter.webp](frontend/public/images/cafe-counter.webp) — A medium-wide, eye-level view inside a welcoming small university café in Beirut. Sun filtered through trees in the left windows, creamy plaster, warm oak, a forest green tile front counter, espresso machine, neatly stacked cups, red pendant lamps, potted greenery, wooden stools, dark olive frames, two adult students in soft focus at a back table, the café counter is the main subject, warm lively space.
+- [pickup-counter.webp](frontend/public/images/pickup-counter.webp) — A tightly framed candid shot of a café worker in a dark olive apron passing a small unbranded kraft takeaway bag folded at the top across an oak café counter to an adult student dressed in a rust-colored sweater. The worker holds the bag from the side, the customer reaches for the bottom, two natural hands only. Warm red pendant lamp and olive tiles softly out of focus in background. Center the bag, keep faces outside frame.
+- [lunch-table.webp](frontend/public/images/lunch-table.webp) — Overhead café editorial photograph of an unwrapped lunch between lectures on a pale oak table. A neatly halved Lebanese chicken wrap filled with greens in brown paper, crispy zaatar fries with a small dipping cup, and a glass of iced mint lemonade form one generous lunchtime combo. On the edge of frame there is a corner of a closed dark green notebook with a pen and a canvas backpack. Arrange lunch in the center, no people.
 
 </details>

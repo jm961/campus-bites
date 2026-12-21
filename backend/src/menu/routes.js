@@ -2,6 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 import { Router } from 'express';
 import { menuItems } from '../db/schema.js';
 import { HttpError, validate } from '../errors.js';
+import { MENU_CATEGORIES, MENU_PHOTOS } from './catalog.js';
 import { createMenuItemSchema, menuItemIdSchema, updateMenuItemSchema } from './validation.js';
 
 export function createMenuRouter({ db, requireAuth, requireAdmin }) {
@@ -10,7 +11,7 @@ export function createMenuRouter({ db, requireAuth, requireAdmin }) {
   router.get('/menu', async (_request, response) => {
     const items = await db.select().from(menuItems)
       .orderBy(asc(menuItems.category), asc(menuItems.name), asc(menuItems.id));
-    response.json({ items });
+    response.json({ items, categories: MENU_CATEGORIES, photos: MENU_PHOTOS });
   });
 
   router.post('/admin/menu', requireAuth, requireAdmin, async (request, response) => {

@@ -2,9 +2,8 @@ import { sql } from 'drizzle-orm';
 import {
   boolean, check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uuid, varchar,
 } from 'drizzle-orm/pg-core';
+import { MENU_CATEGORIES, MENU_IMAGE_KEYS } from '../menu/catalog.js';
 
-export const MENU_CATEGORIES = ['Mains', 'Sides', 'Drinks'];
-export const MENU_IMAGE_KEYS = ['chicken-wrap', 'falafel-bowl', 'smash-burger', 'zaatar-fries', 'mint-lemonade'];
 export const ORDER_STATUSES = ['received', 'preparing', 'ready', 'collected', 'cancelled'];
 export const MAX_ITEM_QUANTITY = 9;
 export const MAX_ORDER_LINES = 50;

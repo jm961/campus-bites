@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { MAX_FEATURED_ORDER, MAX_PRICE_CENTS, MENU_CATEGORIES, MENU_IMAGE_KEYS } from '../db/schema.js';
+import { MAX_FEATURED_ORDER, MAX_PRICE_CENTS } from '../db/schema.js';
+import { MENU_CATEGORIES, MENU_IMAGE_KEYS } from './catalog.js';
 import { maxModifierGroups, maxModifierOptions, maxModifierSurchargeCents } from './modifiers.js';
 import { nutritionSchema, nutritionUpdateSchema } from './nutrition.js';
 

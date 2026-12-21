@@ -29,6 +29,13 @@
       "when": 1796184481185,
       "tag": "0003_campus_dining_workflows",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797879522953,
+      "tag": "0004_expand_cafe_menu",
+      "breakpoints": true
     }
   ]
 }
