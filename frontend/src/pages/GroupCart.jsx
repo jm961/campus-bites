@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Copy, Minus, Plus } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthProvider.jsx';
 import { useMenu } from '../features/ordering/useMenu.js';
+import PickupAvailability from '../features/ordering/PickupAvailability.jsx';
 import { usePickupSlots } from '../features/ordering/usePickupSlots.js';
 import { apiRequest } from '../lib/api.js';
 import { MAX_QUANTITY } from '../lib/cart.js';
@@ -160,12 +161,12 @@ function GroupCartContents({ inviteCode }) {
       setLoad({ group: result.group, loading: false, error: null });
       return result;
     } catch (error) {
-      setActionError(error.message);
+      if (error.code !== 'ORDERING_PAUSED') setActionError(error.message);
       if (['GROUP_CHANGED', 'GROUP_CLOSED', 'GROUP_EXPIRED', 'MENU_CHANGED', 'PRICE_CHANGED'].includes(error.code)) {
         refresh();
         menu.refresh();
       }
-      if (error.code === 'PICKUP_SLOT_UNAVAILABLE') slots.refresh();
+      if (error.code === 'PICKUP_SLOT_UNAVAILABLE' || error.code === 'ORDERING_PAUSED') slots.refresh();
     } finally {
       setAction(null);
     }
@@ -175,9 +176,11 @@ function GroupCartContents({ inviteCode }) {
     void mutate('line', `${path}/items/${encodeURIComponent(itemId)}`, 'PUT', { quantity });
   }
 
+  const hasPickupTime = slots.available && slots.slots.includes(pickupAt);
+
   async function checkout(event) {
     event.preventDefault();
-    if (!canHostCheckout || !slots.slots.includes(pickupAt) || !group.itemCount || group.hasUnavailable) return;
+    if (!canHostCheckout || !hasPickupTime || !group.itemCount || group.hasUnavailable) return;
     const key = JSON.stringify([pickupAt, group.checkoutItems]);
     if (checkoutIntent.current?.key !== key) checkoutIntent.current = { key, requestId: crypto.randomUUID() };
     const result = await mutate('checkout', `${path}/checkout`, 'POST', {
@@ -238,16 +241,13 @@ function GroupCartContents({ inviteCode }) {
               <form className="grid gap-3" onSubmit={checkout}>
                 <label className="grid gap-1.5 font-bold">Pickup time
                   <select className="min-h-11 w-full rounded-md border border-rule bg-paper px-3 py-2 font-normal"
-                    value={slots.slots.includes(pickupAt) ? pickupAt : ''} onChange={(event) => setPickupAt(event.target.value)} disabled={disabled || slots.status !== 'ready'} required>
+                    value={hasPickupTime ? pickupAt : ''} onChange={(event) => setPickupAt(event.target.value)} disabled={disabled || !slots.available} required>
                     <option value="">Choose a time</option>
                     {slots.slots.map((slot) => <option key={slot} value={slot}>{formatPickupAt(slot)} Beirut time</option>)}
                   </select>
                 </label>
-                {slots.status === 'loading' && <p role="status" className="text-sm text-muted">Loading pickup times…</p>}
-                {slots.error && <p role="alert" className="text-sm text-brand">{slots.error}</p>}
-                {slots.status === 'ready' && !slots.slots.length && <p className="text-sm text-muted">No scheduled times are available.</p>}
-                <button type="button" className="text-link min-h-11 cursor-pointer" onClick={slots.refresh} disabled={disabled}>Refresh pickup times</button>
-                <button type="submit" className="button justify-between" disabled={disabled || !group.itemCount || group.hasUnavailable || slots.status !== 'ready' || !slots.slots.includes(pickupAt)}>
+                <PickupAvailability result={slots} disabled={disabled} />
+                <button type="submit" className="button justify-between" disabled={disabled || !group.itemCount || group.hasUnavailable || !hasPickupTime}>
                   {action === 'checkout' ? 'Placing order…' : 'Place group order'} <ArrowRight size={17} aria-hidden="true" />
                 </button>
               </form>

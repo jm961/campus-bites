@@ -186,6 +186,18 @@ test('pickup codes are scoped to the customer and handoff requires ready status 
   assertError(await visitor.request(`${path}/pickup-pass`), 404, 'ORDER_NOT_FOUND');
   const { pickupCode } = (await client.request(`${path}/pickup-pass`)).body.pass;
   assert.match(pickupCode, /^[0-9A-F]{6}$/);
+  const { pickupSlotAt } = placed.body.order;
+  assert.ok(pickupSlotAt);
+  const delayed = await staff.request(`/admin${path}/delay`, { method: 'POST', body: { minutes: 10 } });
+  assert.equal(delayed.status, 200);
+  const expected = new Date(Date.parse(pickupSlotAt) + 10 * 60_000).toISOString();
+  const receipt = (await client.request(path)).body.order;
+  const history = (await client.request('/orders')).body.orders.find((order) => order.id === id);
+  const pass = (await client.request(`${path}/pickup-pass`)).body.pass;
+  for (const view of [delayed.body.order, receipt, history, pass]) {
+    assert.equal(view.pickupSlotAt, pickupSlotAt);
+    assert.equal(view.delayedUntil, expected);
+  }
   assertError(await staff.request(handoff, { method: 'POST', body: { code: pickupCode } }), 409, 'ORDER_NOT_READY');
   assert.equal((await staff.request(status, { method: 'PATCH', body: { status: 'preparing' } })).status, 200);
   assert.equal((await staff.request(status, { method: 'PATCH', body: { status: 'ready' } })).status, 200);
@@ -579,10 +591,17 @@ test('pickup capacity is atomic across customers and cancellation releases the s
 
   try {
     assertError(await customers[0].request(settingsPath, { method: 'PATCH', body: { capacity: 1 } }), 403, 'FORBIDDEN');
-    assert.equal((await configure({ capacity: 1 })).body.settings.capacity, 1);
+    // One opening in the seven-day window makes the last booking observable.
+    const weeklyHours = [{ day: 1, opensAt: '11:00', closesAt: '11:15' }];
+    const closedDates = ['2035-12-05'];
+    assert.equal((await configure({ capacity: 1, weeklyHours, closedDates, leadMinutes: 20 })).body.settings.capacity, 1);
     const slotResponse = await publicClient.request('/pickup-slots', { origin: null });
     const [pickupAt] = slotResponse.body.slots;
-    assert.ok(pickupAt);
+    assert.equal(slotResponse.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(slotResponse.body, {
+      timeZone: 'Asia/Beirut', slots: ['2035-12-03T09:00:00.000Z'], isPaused: false,
+      fullyBooked: false, leadMinutes: 20, weeklyHours, closedDates,
+    });
 
     const drafts = customers.map(() => ({ ...checkout(wrap), pickupAt }));
     const orders = await Promise.all(customers.map((client, index) => (
@@ -592,10 +611,16 @@ test('pickup capacity is atomic across customers and cancellation releases the s
     const successful = orders.findIndex(({ status }) => status === 201);
     const unsuccessful = 1 - successful;
     assertError(orders[unsuccessful], 409, 'PICKUP_SLOT_UNAVAILABLE');
-    assert.ok(!(await publicClient.request('/pickup-slots')).body.slots.includes(pickupAt));
+    const full = (await publicClient.request('/pickup-slots')).body;
+    assert.deepEqual(full.slots, []);
+    assert.equal(full.fullyBooked, true);
+    assert.equal(full.isPaused, false);
 
     assert.equal((await configure({ isPaused: true })).body.settings.isPaused, true);
-    assert.deepEqual((await publicClient.request('/pickup-slots')).body.slots, []);
+    const paused = (await publicClient.request('/pickup-slots')).body;
+    assert.deepEqual(paused.slots, []);
+    assert.equal(paused.isPaused, true);
+    assert.equal(paused.fullyBooked, false);
     assertError(await customers[unsuccessful].request('/orders', { method: 'POST', body: checkout(wrap) }), 409, 'ORDERING_PAUSED');
     const retry = await customers[successful].request('/orders', { method: 'POST', body: drafts[successful] });
     assert.equal(retry.status, 200);
@@ -614,4 +639,37 @@ test('pickup capacity is atomic across customers and cancellation releases the s
   } finally {
     assert.equal((await configure(original)).status, 200);
   }
+});
+
+test('a replacement recipe drops old claims until staff review and publish them', async () => {
+  const staff = await admin();
+  const visitor = makeClient();
+  const dish = menuItem('recipe-review', 'Recipe Review Bowl');
+  const original = {
+    ingredients: ['Rice', 'Tahini'], allergens: ['Sesame'], dietaryTags: ['Plant-based'],
+    serving: '1 bowl', calories: 510, proteinGrams: 16,
+  };
+  const update = (body) => staff.request(`/admin/menu/${dish.id}`, { method: 'PATCH', body });
+  async function publicNutrition() {
+    const menu = await visitor.request('/menu', { origin: null });
+    return menu.body.items.find(({ id }) => id === dish.id).nutrition;
+  }
+
+  const created = await staff.request('/admin/menu', { method: 'POST', body: { ...dish, nutrition: original } });
+  assert.equal(created.status, 201);
+  assert.deepEqual((await update({ priceCents: 750 })).body.item.nutrition, original);
+
+  const ingredients = ['Rice', 'Chicken', 'Yogurt'];
+  const stale = await update({ nutrition: { ...original, ingredients } });
+  const pending = { ingredients, serving: null, calories: null, proteinGrams: null, allergens: [], dietaryTags: [] };
+  assert.deepEqual(stale.body.item.nutrition, pending);
+  assert.deepEqual(await publicNutrition(), pending);
+  assertError(await update({ nutrition: { ...original, reviewed: 'true' } }), 400, 'VALIDATION_ERROR');
+  assert.deepEqual(await publicNutrition(), pending);
+
+  const reviewed = { ...pending, serving: '1 portion', calories: 590, proteinGrams: 31, allergens: ['Milk'] };
+  const published = await update({ nutrition: { ...reviewed, reviewed: true } });
+  assert.deepEqual(published.body.item.nutrition, reviewed);
+  assert.deepEqual(await publicNutrition(), reviewed);
+  assert.equal((await update({ nutrition: null })).body.item.nutrition, null);
 });

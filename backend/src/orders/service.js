@@ -66,7 +66,7 @@ async function getDetail(db, order) {
 }
 
 function pickupSlotUnavailable() {
-  return new HttpError(409, 'PICKUP_SLOT_UNAVAILABLE', 'This pickup time is unavailable. Choose another time or order as soon as possible.');
+  return new HttpError(409, 'PICKUP_SLOT_UNAVAILABLE', 'This pickup time is unavailable. Choose another time or try again later.');
 }
 
 function normalizePickupAt(pickupAt) {

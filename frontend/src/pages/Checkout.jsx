@@ -22,7 +22,8 @@ export default function Checkout() {
   const { user, status } = useAuth();
   const navigate = useNavigate();
   const { cart, menu, summary, pickupAt, note, paymentMethod, submitting, error, retryUserId, changePickupAt, changeNote, changePaymentMethod, placeOrder } = useOrderingFlow();
-  const [scheduled, setScheduled] = useState(() => Boolean(pickupAt));
+  const [wantsSchedule, setWantsSchedule] = useState(() => Boolean(pickupAt));
+  const scheduled = wantsSchedule || Boolean(pickupAt);
   const [wallet, setWallet] = useState(null);
   const active = useRef(false);
   const pendingCheckout = !!user && retryUserId === user.id;
@@ -31,11 +32,11 @@ export default function Checkout() {
   const userId = user?.id;
   const checkWallet = user?.role === 'customer' && combo;
   const mealSwipeAvailable = checkWallet && wallet?.userId === userId && wallet.balance > 0;
-  const pickupSlots = usePickupSlots(scheduled);
-  const refreshPickupSlots = pickupSlots.refresh;
-  const invalidPickup = scheduled && (pickupSlots.status !== 'ready' || !pickupSlots.slots.includes(pickupAt));
-  const cartUnavailable = menu.status === 'ready' && summary.unavailableItems.length > 0;
   const hasCart = Object.keys(cart).length > 0 || pendingCheckout;
+  const pickupSlots = usePickupSlots(hasCart);
+  const refreshPickupSlots = pickupSlots.refresh;
+  const invalidPickup = !pickupSlots.available || (scheduled && !pickupSlots.slots.includes(pickupAt));
+  const cartUnavailable = menu.status === 'ready' && summary.unavailableItems.length > 0;
 
   useEffect(() => {
     active.current = true;
@@ -66,9 +67,8 @@ export default function Checkout() {
   if (user?.role === 'admin') checkoutLabel = 'Customer checkout';
 
   function changePickupMode(nextScheduled) {
-    setScheduled(nextScheduled);
-    if (nextScheduled) refreshPickupSlots();
-    else changePickupAt(null);
+    setWantsSchedule(nextScheduled);
+    if (!nextScheduled) changePickupAt(null);
   }
 
   async function handleCheckout(event) {
@@ -115,7 +115,7 @@ export default function Checkout() {
               <p className="text-sm text-muted">{mealSwipeAvailable ? `${wallet.balance} ${wallet.balance === 1 ? 'swipe' : 'swipes'} available.` : 'A meal swipe covers one base main, side, and drink with an available swipe.'}</p>
             </fieldset>
             {cartUnavailable && <p className="text-sm text-brand">Some items need attention. <Link className="text-link" to="/cart">Review your cart</Link>.</p>}
-            {error && <p className="text-sm text-brand" role="alert">{error.message}</p>}
+            {error && error.code !== 'ORDERING_PAUSED' && <p className="text-sm text-brand" role="alert">{error.message}</p>}
             <button type="submit" className="button min-h-13 w-full justify-between" disabled={checkoutDisabled}>
               {checkoutLabel}<ArrowRight size={18} aria-hidden="true" />
             </button>

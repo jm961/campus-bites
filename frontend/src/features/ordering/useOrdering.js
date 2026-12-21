@@ -2,19 +2,39 @@ import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../../lib/api.js';
 import { addMealToCart, checkoutItems, getCartSummary, replaceCartLine, updateCart } from '../../lib/cart.js';
 import { checkoutExtras } from '../../lib/checkout.js';
-import { loadDraft, saveDraft } from '../../lib/storage.js';
+import { draftKey, loadDraft } from '../../lib/storage.js';
+import { useAuth } from '../auth/AuthProvider.jsx';
 
-export function useOrdering(menu, refreshMenu) {
-  const [draft, setDraft] = useState(loadDraft);
+export function useOrdering(menu, refreshMenu, store, initialDraft) {
+  const { user, retrySession } = useAuth();
+  const ownerId = user?.id;
+  const [draft, setDraft] = useState(initialDraft);
   const [storageAvailable, setStorageAvailable] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const submittingRef = useRef(false);
+  const persistedDraft = useRef(ownerId ? null : initialDraft);
   const summary = getCartSummary(draft.cart, menu);
 
   useEffect(() => {
-    setStorageAvailable(saveDraft(draft));
-  }, [draft]);
+    // Never echo another tab's update back over a more recent edit.
+    if (persistedDraft.current === draft) return;
+    persistedDraft.current = draft;
+    setStorageAvailable(store.save(ownerId, draft));
+  }, [draft, ownerId, store]);
+
+  useEffect(() => {
+    if (ownerId) store.clearGuest();
+    function syncCart(event) {
+      if (event.key !== draftKey(ownerId) || submittingRef.current) return;
+      const updated = loadDraft(ownerId);
+      persistedDraft.current = updated;
+      setDraft(updated);
+      setError(null);
+    }
+    window.addEventListener('storage', syncCart);
+    return () => window.removeEventListener('storage', syncCart);
+  }, [ownerId, store]);
 
   function changeQuantity(itemId, delta) {
     if (submittingRef.current) return;
@@ -54,7 +74,7 @@ export function useOrdering(menu, refreshMenu) {
   }
 
   async function placeOrder(userId) {
-    if (submittingRef.current) return null;
+    if (submittingRef.current || !ownerId || userId !== ownerId) return null;
     const existingAttempt = draft.attempt?.userId === userId ? draft.attempt : null;
     const items = existingAttempt?.items ?? checkoutItems(summary);
     if (!items.length) return null;
@@ -67,7 +87,8 @@ export function useOrdering(menu, refreshMenu) {
     setSubmitting(true);
     setError(null);
     // Write the retry key before sending the request so a refresh can recover an ambiguous checkout.
-    setStorageAvailable(saveDraft(pendingDraft));
+    persistedDraft.current = pendingDraft;
+    setStorageAvailable(store.save(ownerId, pendingDraft));
     setDraft(pendingDraft);
 
     try {
@@ -83,6 +104,7 @@ export function useOrdering(menu, refreshMenu) {
       setDraft({ cart: {}, pickupAt: null, attempt: null });
       return order;
     } catch (problem) {
+      if (problem.status === 401) void retrySession();
       setError(problem);
       if (['PRICE_CHANGED', 'MENU_CHANGED'].includes(problem.code)) {
         setDraft((current) => ({ ...current, attempt: null }));

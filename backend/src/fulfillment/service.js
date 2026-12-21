@@ -37,7 +37,7 @@ export async function updatePickupSettings(db, changes) {
 
 async function bookableSlots(db, settings) {
   const schedule = getPickupSlots(Date.now(), settings);
-  if (!schedule.slots.length) return schedule;
+  if (!schedule.slots.length) return { ...schedule, fullyBooked: false };
 
   const taken = await db.select({ slot: orders.pickupSlotAt, total: count() }).from(orders)
     .where(and(
@@ -46,11 +46,15 @@ async function bookableSlots(db, settings) {
       ne(orders.status, 'cancelled'),
     )).groupBy(orders.pickupSlotAt);
   const booked = new Map(taken.map(({ slot, total }) => [slot.toISOString(), total]));
-  return { ...schedule, slots: schedule.slots.filter((slot) => (booked.get(slot) ?? 0) < settings.capacity) };
+  const slots = schedule.slots.filter((slot) => (booked.get(slot) ?? 0) < settings.capacity);
+  return { ...schedule, slots, fullyBooked: slots.length === 0 };
 }
 
 export async function listBookablePickupSlots(db) {
-  return bookableSlots(db, await readPickupSettings(db));
+  const settings = await readPickupSettings(db);
+  const { isPaused, leadMinutes, weeklyHours, closedDates } = settings;
+  const schedule = await bookableSlots(db, settings);
+  return { ...schedule, isPaused, leadMinutes, weeklyHours, closedDates };
 }
 
 // Call inside the checkout transaction. The same lock covers settings changes and all new bookings.

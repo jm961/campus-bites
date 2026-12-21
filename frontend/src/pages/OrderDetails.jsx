@@ -2,7 +2,7 @@ import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import OrderTracker from '../features/ordering/OrderTracker.jsx';
 import ModifierList from '../features/ordering/ModifierList.jsx';
-import PickupTime from '../features/ordering/PickupTime.jsx';
+import FulfillmentTime from '../features/fulfillment/FulfillmentTime.jsx';
 import { useOrderingFlow } from '../features/ordering/OrderingProvider.jsx';
 import { useTrackedOrder } from '../features/ordering/useTrackedOrder.js';
 import { formatPrice, orderReference } from '../lib/format.js';
@@ -46,7 +46,7 @@ export default function OrderDetails() {
         {order && (
           <section className="min-w-0 rounded-xl border border-rule bg-[#fffdf7] p-[clamp(1rem,2.2vw,1.5rem)]" aria-labelledby="receipt-heading">
             <h2 id="receipt-heading" className="font-heading text-[clamp(1.9rem,3vw,2.4rem)] leading-none font-bold">Receipt</h2>
-            <p className="mt-4 rounded-lg bg-paper p-3 text-sm leading-relaxed text-muted"><PickupTime pickupAt={order.pickupAt} /></p>
+            <div className="mt-4"><FulfillmentTime order={order} /></div>
             <ul className="my-4 grid list-none gap-3 border-b border-rule pb-4" role="list">
               {order.items.map((item) => (
                 <li key={item.id} className="flex justify-between gap-2 tabular-nums [overflow-wrap:anywhere]">

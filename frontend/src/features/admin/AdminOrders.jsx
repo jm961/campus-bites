@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { apiRequest } from '../../lib/api.js'
 import { formatPrice, orderReference } from '../../lib/format.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
-import PickupTime from '../ordering/PickupTime.jsx'
+import FulfillmentTime from '../fulfillment/FulfillmentTime.jsx'
 import { orderStatusLabels } from '../ordering/orderStatus.js'
 import AdminError from './AdminError.jsx'
 
@@ -103,7 +103,7 @@ export default function AdminOrders() {
                     {order.customerName} · {order.itemCount} {order.itemCount === 1 ? 'item' : 'items'}
                   </p>
                   <time className="text-sm text-muted" dateTime={order.createdAt}>{orderDate.format(new Date(order.createdAt))}</time>
-                  <p className="rounded-lg bg-paper px-3 py-2 text-sm leading-normal text-muted"><PickupTime pickupAt={order.pickupAt} /></p>
+                  <FulfillmentTime order={order} />
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="rounded-full bg-gold px-3 py-1 text-sm font-bold" role="status">{orderStatusLabels[order.status]}</span>
                     {stage && (

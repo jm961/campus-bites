@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { formatPickupDay, formatPickupTime } from '../../lib/pickup.js';
+import { PickupEstimate } from '../fulfillment/FulfillmentTime.jsx';
+import PickupAvailability from './PickupAvailability.jsx';
 
 const choice = 'flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-rule px-3 py-2 has-checked:border-brand has-checked:bg-paper';
 const select = 'mt-1 min-h-11 w-full rounded-lg border border-rule bg-white px-2 text-ink disabled:opacity-65';
@@ -15,28 +17,32 @@ export default function PickupOptions({ pickupAt, scheduled, disabled, canRetry,
   const day = pickupAt ? formatPickupDay(pickupAt) : chosenDay;
   const dates = [...groups.keys()];
   const times = groups.get(day) ?? [];
-  const ready = result.status === 'ready';
-  const missingTime = ready && pickupAt && !times.includes(pickupAt);
+  const { available } = result;
+  const missingTime = available && pickupAt && !times.includes(pickupAt);
+  const estimate = available && !scheduled && !canRetry ? result.slots[0] : null;
 
   return (
     <fieldset className="mb-4 min-w-0 border-t border-rule pt-3" disabled={disabled}>
       <legend className="pr-2 font-heading text-2xl font-bold">Pickup options</legend>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className={choice}>
-          <input className="accent-brand" type="radio" name="pickup-mode" checked={!scheduled} onChange={() => onModeChange(false)} />
+          <input className="accent-brand" type="radio" name="pickup-mode" disabled={!available} checked={!scheduled} onChange={() => onModeChange(false)} />
           As soon as possible
         </label>
         <label className={choice}>
-          <input className="accent-brand" type="radio" name="pickup-mode" checked={scheduled} onChange={() => onModeChange(true)} />
+          <input className="accent-brand" type="radio" name="pickup-mode" disabled={!available} checked={scheduled} onChange={() => onModeChange(true)} />
           Schedule pickup
         </label>
       </div>
+      {estimate && (
+        <p className="mt-3 text-sm text-muted"><PickupEstimate at={estimate} /></p>
+      )}
       {scheduled && (
         <div className="mt-3 grid gap-2 text-sm">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="min-w-0 font-bold">
               Pickup date
-              <select className={select} value={groups.has(day) ? day : ''} disabled={!ready || !dates.length} onChange={(event) => {
+              <select className={select} value={groups.has(day) ? day : ''} disabled={!available} onChange={(event) => {
                 setChosenDay(event.target.value);
                 onPickupAtChange(null);
               }}>
@@ -46,20 +52,17 @@ export default function PickupOptions({ pickupAt, scheduled, disabled, canRetry,
             </label>
             <label className="min-w-0 font-bold">
               Pickup time
-              <select className={select} value={times.includes(pickupAt) ? pickupAt : ''} disabled={!ready || !times.length} onChange={(event) => onPickupAtChange(event.target.value || null)}>
+              <select className={select} value={times.includes(pickupAt) ? pickupAt : ''} disabled={!available || !times.length} onChange={(event) => onPickupAtChange(event.target.value || null)}>
                 <option value="">Choose a time</option>
                 {times.map((slot) => <option key={slot} value={slot}>{formatPickupTime(slot)}</option>)}
               </select>
             </label>
           </div>
           <p className="text-muted">Times shown in Beirut.</p>
-          {result.status === 'loading' && <p className="text-muted" role="status">Loading pickup times…</p>}
-          {result.error && <p className="text-brand" role="alert">{result.error}</p>}
-          {ready && !dates.length && <p className="text-muted" role="status">No scheduled times are available. Choose as soon as possible or try again later.</p>}
           {missingTime && <p className="text-muted" role="status">{canRetry ? 'The retry uses the originally requested pickup time.' : 'Your previous pickup time is unavailable. Choose another time.'}</p>}
-          <button className="text-link min-h-11 cursor-pointer disabled:opacity-50" type="button" disabled={result.status === 'loading'} onClick={result.refresh}>Refresh pickup times</button>
         </div>
       )}
+      <PickupAvailability result={result} />
     </fieldset>
   );
 }

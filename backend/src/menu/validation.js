@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { MAX_FEATURED_ORDER, MAX_PRICE_CENTS, MENU_CATEGORIES, MENU_IMAGE_KEYS } from '../db/schema.js';
 import { maxModifierGroups, maxModifierOptions, maxModifierSurchargeCents } from './modifiers.js';
-import { nutritionSchema } from './nutrition.js';
+import { nutritionSchema, nutritionUpdateSchema } from './nutrition.js';
 
 export const menuItemIdSchema = z.string().max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 export const priceCentsSchema = z.number().int().min(1).max(MAX_PRICE_CENTS);
@@ -37,7 +37,9 @@ const editableMenuItemSchema = z.strictObject({
 });
 
 export const createMenuItemSchema = editableMenuItemSchema.extend({ id: menuItemIdSchema });
-export const updateMenuItemSchema = editableMenuItemSchema.partial().refine(
+export const updateMenuItemSchema = editableMenuItemSchema.extend({
+  nutrition: nutritionUpdateSchema.nullable(),
+}).partial().refine(
   (item) => Object.keys(item).length > 0,
   'Provide at least one menu field to update.',
 );

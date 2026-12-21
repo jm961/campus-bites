@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import PickupTime from '../features/ordering/PickupTime.jsx';
+import FulfillmentTime from '../features/fulfillment/FulfillmentTime.jsx';
 import { orderStatusLabels } from '../features/ordering/orderStatus.js';
 import { apiRequest } from '../lib/api.js';
 import { formatPrice, orderReference } from '../lib/format.js';
@@ -42,7 +42,7 @@ export default function MyOrders() {
                 <span>
                   <strong>{orderReference(order.id)}</strong><br />
                   <span className="text-sm text-muted">{orderDate.format(new Date(order.createdAt))}</span>
-                  <span id={`history-pickup-${order.id}`} className="mt-1.5 block text-xs leading-normal text-muted"><PickupTime pickupAt={order.pickupAt} /></span>
+                  <span id={`history-pickup-${order.id}`} className="mt-1.5 block"><FulfillmentTime order={order} compact /></span>
                 </span>
                 <span className="ml-auto text-right"><strong>{formatPrice(order.totalCents)}</strong><br /><span className="text-sm text-brand">{orderStatusLabels[order.status]}</span></span>
                 <ChevronRight size={19} className="shrink-0 text-muted" aria-hidden="true" />

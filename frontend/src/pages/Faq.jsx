@@ -5,7 +5,7 @@ import { PICKUP_LOCATION } from '../data/cafe.js';
 const questions = [
   { question: 'Do I need an account to order?', answer: 'You can browse and build your cart as a guest. Sign in or create a customer account when you’re ready to check out.' },
   { question: 'Where do I pick up my lunch?', answer: <>The pickup counter is in the {PICKUP_LOCATION.building}. See <Link className="text-link p-0" to="/contact">Contact &amp; pickup</Link> for the location and café hours.</> },
-  { question: 'Can I choose a pickup time?', answer: 'Yes. Choose Schedule pickup in your cart and select a weekday time during café hours. Pickup times are shown in Beirut time and need at least 30 minutes of notice.' },
+  { question: 'Can I choose a pickup time?', answer: <>Yes. Choose Schedule pickup at checkout and select an available date and time. Times are shown in Beirut time. See <Link className="text-link p-0" to="/contact">Contact &amp; pickup</Link> for current hours, closures and advance notice.</> },
   { question: 'What happens if a dish sells out?', answer: 'The menu marks the dish as sold out. If it is already in your cart, remove it and review the remaining items before checking out.' },
   { question: 'How do I know when my order is ready?', answer: <>Open the receipt from <Link className="text-link p-0" to="/my-orders">My orders</Link>. It shows whether the café has received your order, is preparing it, or has it ready for pickup.</> },
   { question: 'Can I order the same meal again?', answer: 'Open a past receipt and add its available dishes to your cart. You can review today’s prices and adjust the quantities before placing the new order.' },

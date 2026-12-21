@@ -9,6 +9,7 @@ const unavailableSession = { status: 'error', user: null }
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(loadingSession)
   const latestRequest = useRef(0)
+  const sessionChannel = useRef(null)
 
   const retrySession = useCallback(async (signal) => {
     const request = ++latestRequest.current
@@ -32,13 +33,28 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const controller = new AbortController()
     void retrySession(controller.signal)
-    return () => controller.abort()
+    // Cookies are shared across tabs. Notify peers to fetch the session themselves.
+    if (typeof BroadcastChannel !== 'undefined') {
+      sessionChannel.current = new BroadcastChannel('campus-bites:session')
+      sessionChannel.current.onmessage = () => void retrySession(controller.signal)
+    }
+    function restored(event) {
+      if (event.persisted) void retrySession(controller.signal)
+    }
+    window.addEventListener('pageshow', restored)
+    return () => {
+      window.removeEventListener('pageshow', restored)
+      sessionChannel.current?.close()
+      sessionChannel.current = null
+      controller.abort()
+    }
   }, [retrySession])
 
   async function authenticate(path, credentials) {
     const { user } = await apiRequest(path, { method: 'POST', body: credentials })
     latestRequest.current += 1
     setSession({ status: 'authenticated', user })
+    sessionChannel.current?.postMessage('changed')
     return user
   }
 
@@ -59,6 +75,7 @@ export function AuthProvider({ children }) {
 
     latestRequest.current += 1
     setSession(anonymousSession)
+    sessionChannel.current?.postMessage('changed')
   }
 
   return (

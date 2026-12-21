@@ -59,8 +59,8 @@ test('a saved checkout attempt retains selections, note, payment and the request
   };
   let value;
   const storage = { setItem(_key, data) { value = data; }, getItem() { return value; } };
-  assert.equal(saveDraft(draft, storage), true);
-  assert.deepEqual(loadDraft(storage), draft);
+  assert.equal(saveDraft(draft.attempt.userId, draft, storage), true);
+  assert.deepEqual(loadDraft(draft.attempt.userId, storage), draft);
 });
 
 test('reorder retains a still-valid configuration and skips a removed option', () => {

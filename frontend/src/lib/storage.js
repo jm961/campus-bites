@@ -1,14 +1,18 @@
-import { isItemId, MAX_QUANTITY, sanitizeCart } from './cart.js';
+import { isItemId, MAX_CART_LINES, MAX_QUANTITY, sanitizeCart } from './cart.js';
 import { checkoutExtras, MAX_ORDER_NOTE_LENGTH } from './checkout.js';
 import { isUuid } from './ids.js';
 import { normalizeModifiers } from './modifiers.js';
 import { normalizePickupAt } from './pickup.js';
 
-const CART_KEY = 'campus-bites:cart:v2';
-const LEGACY_KEY = 'campus-bites:ordering:v1';
+const previousKey = 'campus-bites:cart:v2';
+
+export function draftKey(ownerId) {
+  return `campus-bites:cart:v3:${ownerId ?? 'guest'}`;
+}
+
 function sanitizeAttempt(attempt) {
   if (!isUuid(attempt?.requestId) || !isUuid(attempt?.userId)
-    || !Array.isArray(attempt.items) || !attempt.items.length || attempt.items.length > 50) return null;
+    || !Array.isArray(attempt.items) || !attempt.items.length || attempt.items.length > MAX_CART_LINES) return null;
   if (!attempt.items.every((item) => isItemId(item?.itemId)
     && Number.isSafeInteger(item.quantity) && item.quantity >= 1 && item.quantity <= MAX_QUANTITY
     && Number.isSafeInteger(item.expectedPriceCents) && item.expectedPriceCents > 0)) return null;
@@ -44,23 +48,66 @@ function sanitizeDraft(value) {
   };
 }
 
-export function loadDraft(storage) {
+export function loadDraft(ownerId, storage) {
   try {
     const target = storage === undefined ? globalThis.window?.localStorage : storage;
-    const saved = target?.getItem(CART_KEY) ?? target?.getItem(LEGACY_KEY);
-    return sanitizeDraft(saved ? JSON.parse(saved) : null);
+    const saved = target?.getItem(draftKey(ownerId));
+    if (saved) {
+      const draft = sanitizeDraft(JSON.parse(saved));
+      return draft.attempt && draft.attempt.userId !== ownerId ? sanitizeDraft(null) : draft;
+    }
+    // The old shared cart has no reliable owner unless checkout was already in progress.
+    if (ownerId) {
+      const previous = sanitizeDraft(JSON.parse(target?.getItem(previousKey) ?? 'null'));
+      if (previous.attempt?.userId === ownerId) return previous;
+    }
   } catch {
-    return sanitizeDraft(null);
+    // Storage can be blocked or contain malformed data.
   }
+  return sanitizeDraft(null);
 }
 
-export function saveDraft(draft, storage) {
+export function saveDraft(ownerId, draft, storage) {
   try {
     const target = storage === undefined ? globalThis.window?.localStorage : storage;
-    if (!target) return false;
-    target.setItem(CART_KEY, JSON.stringify(sanitizeDraft(draft)));
+    if (!target || (draft.attempt && draft.attempt.userId !== ownerId)) return false;
+    target.setItem(draftKey(ownerId), JSON.stringify(sanitizeDraft(draft)));
     return true;
   } catch {
     return false;
   }
+}
+
+// Keep the guest draft available across sign-in even when the browser blocks writes.
+export function createDraftStore(storage) {
+  let guestInMemory = null;
+
+  function open(user) {
+    const guest = guestInMemory ?? loadDraft(null, storage);
+    if (!user) return { draft: guest };
+
+    const saved = loadDraft(user.id, storage);
+    if (user.role !== 'customer' || !Object.keys(guest.cart).length) return { draft: saved };
+    if (saved.attempt) return { draft: saved, pendingRetry: true };
+    if (Object.keys(saved.cart).length) return { draft: saved, alternative: guest };
+    return { draft: guest };
+  }
+
+  function save(ownerId, draft) {
+    const saved = saveDraft(ownerId, draft, storage);
+    if (!ownerId) guestInMemory = saved ? null : draft;
+    return saved;
+  }
+
+  function clearGuest() {
+    guestInMemory = null;
+    try {
+      const target = storage === undefined ? globalThis.window?.localStorage : storage;
+      target?.removeItem(draftKey(null));
+    } catch {
+      guestInMemory = sanitizeDraft(null);
+    }
+  }
+
+  return { open, save, clearGuest };
 }

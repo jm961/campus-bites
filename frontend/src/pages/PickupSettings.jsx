@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useFulfillmentData } from '../features/fulfillment/useFulfillmentData.js';
 import { apiRequest } from '../lib/api.js';
+import { weekdays } from '../lib/pickup.js';
 
 const path = '/api/admin/pickup-settings';
-const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const inputClass = 'min-h-11 rounded-lg border border-rule bg-white px-3 text-ink disabled:opacity-50';
 
 export default function PickupSettings() {
