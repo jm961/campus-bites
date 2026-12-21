@@ -39,8 +39,9 @@ export default function Contact() {
   return (
     <section className="site-container content-page">
       <h1 className="page-title">Contact &amp; pickup</h1>
-      <div className="grid max-w-[44rem] gap-x-8 sm:grid-cols-[1fr_1.4fr]">
-        <div className="border-y border-rule py-4">
+      <div className="grid gap-x-10 gap-y-6 md:grid-cols-[1.1fr_1fr]">
+        <div className="min-w-0">
+          <img className="mb-4 aspect-[1.7] w-full rounded-lg object-cover" src={`${import.meta.env.BASE_URL}images/pickup-counter.webp`} width="1080" height="720" alt="A café worker handing a paper lunch bag to a student at pickup" />
           <MapPin className="mb-2 inline align-baseline text-brand" aria-hidden="true" />
           <h2 className="font-heading text-[1.85rem] leading-[1.1] font-bold">Pickup counter</h2>
           <p className="page-copy">{PICKUP_LOCATION.building}<br />{PICKUP_LOCATION.floor}</p>

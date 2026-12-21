@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Ticket } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import MenuImage from '../features/ordering/MenuImage.jsx';
 import { useMenu } from '../features/ordering/useMenu.js';
 import { apiRequest } from '../lib/api.js';
 import { orderReference } from '../lib/format.js';
-import { dishPath, isAvailableDish } from '../lib/menu.js';
+import { categoryCover, dishPath, isAvailableDish } from '../lib/menu.js';
 import { requiresCustomization } from '../lib/modifiers.js';
 
 const panel = 'min-w-0 rounded-xl border border-rule bg-[#fffdf7] p-5';
@@ -52,7 +53,7 @@ export default function MealPlan() {
             </section>
             <section className={panel} aria-labelledby="meal-combo-title">
               <h2 id="meal-combo-title" className="font-heading text-3xl font-bold">Eligible combo</h2>
-              <p className="mt-1 text-sm text-muted">{plan.eligibleCombo.cost} swipe covers one main, one side, and one drink without extras.</p>
+              <p className="mt-1 text-sm text-muted">{plan.eligibleCombo.cost} swipe covers one main, one side, and one drink without extras. Order desserts separately with demo payment.</p>
               {menu.status === 'loading' && <p role="status" className="mt-3 text-muted">Loading eligible dishes…</p>}
               {menu.error && <p role="alert" className="mt-3 text-brand">{menu.error}</p>}
               {menu.status === 'ready' && (
@@ -61,7 +62,10 @@ export default function MealPlan() {
                     const dishes = eligibleDishes.filter((item) => item.category === category);
                     return (
                       <div key={category} className="border-t border-rule pt-2">
-                        <h3 className="font-bold">{category}</h3>
+                        <h3 className="flex items-center gap-2 font-bold">
+                          <MenuImage item={categoryCover(dishes, category)} className="size-10 shrink-0 rounded-full bg-paper object-cover" />
+                          {category}
+                        </h3>
                         {!dishes.length && <p className="mt-1 text-sm text-muted">No eligible dishes available.</p>}
                         <ul className="list-none" role="list">
                           {dishes.map((dish) => <li key={dish.id}><Link to={dishPath(dish.id)} className="text-link min-h-11 text-sm">{dish.name}</Link></li>)}

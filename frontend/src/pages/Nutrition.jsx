@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ArrowUpRight, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import Select from '../components/Select.jsx';
+import MenuImage from '../features/ordering/MenuImage.jsx';
 import { useOrderingFlow } from '../features/ordering/OrderingProvider.jsx';
 import { dishPath } from '../lib/menu.js';
 import { hasNutritionDetails } from '../lib/nutrition.js';
@@ -13,7 +15,10 @@ function NutritionCard({ dish }) {
   return (
     <article className="grid content-start gap-3 rounded-xl border border-rule bg-[#fffdf7] p-[clamp(1rem,2.5vw,1.5rem)]">
       <h2 className="font-heading text-3xl font-bold">
-        <Link className="inline-flex items-start gap-2 hover:text-brand" to={dishPath(dish.id)}>{dish.name}<ArrowUpRight className="mt-1 shrink-0 text-brand" size={17} aria-hidden="true" /></Link>
+        <Link className="flex items-center gap-3 hover:text-brand" to={dishPath(dish.id)}>
+          <MenuImage item={dish} className="size-16 shrink-0 rounded-lg bg-paper object-cover" />
+          {dish.name}<ArrowUpRight className="ml-auto shrink-0 text-brand" size={17} aria-hidden="true" />
+        </Link>
       </h2>
       {dietaryTags.length > 0 && <p className="text-sm font-bold text-brand">{dietaryTags.join(' · ')}</p>}
       {(serving || calories !== null || proteinGrams !== null) && (
@@ -54,10 +59,10 @@ export default function Nutrition() {
         </label>
         <label className="grid gap-1.5 text-sm font-bold">
           Dietary tags
-          <select className={field} value={activeTag} onChange={(event) => setTag(event.target.value)}>
+          <Select className="bg-white font-normal" value={activeTag} onChange={(event) => setTag(event.target.value)}>
             <option value="all">All dishes</option>
             {tags.map((option) => <option key={option}>{option}</option>)}
-          </select>
+          </Select>
         </label>
       </div>
       {menu.status === 'loading' && <p role="status" className="text-muted">Loading nutrition information…</p>}

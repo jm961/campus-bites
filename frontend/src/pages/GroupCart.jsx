@@ -10,6 +10,7 @@ import { MAX_QUANTITY } from '../lib/cart.js';
 import { formatPrice } from '../lib/format.js';
 import { isAvailableDish } from '../lib/menu.js';
 import { requiresCustomization } from '../lib/modifiers.js';
+import MenuImage from '../features/ordering/MenuImage.jsx';
 import { formatPickupAt } from '../lib/pickup.js';
 import PageUnavailable from './PageUnavailable.jsx';
 
@@ -110,7 +111,8 @@ function GroupMenu({ menu, group, userId, disabled, onChange }) {
             const groupQuantity = group.checkoutItems.find((entry) => entry.itemId === item.id)?.quantity ?? 0;
             return (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span><strong>{item.name}</strong> <span className="ml-1 text-sm text-muted">{formatPrice(item.priceCents)}</span></span>
+                <MenuImage item={item} className="size-12 rounded-md bg-paper object-cover" />
+                <span className="min-w-24 flex-1"><strong>{item.name}</strong> <span className="block text-sm text-muted">{formatPrice(item.priceCents)}</span></span>
                 <button type="button" className="button" aria-label={`Add ${item.name}`} disabled={disabled || groupQuantity >= MAX_QUANTITY}
                   onClick={() => onChange(item.id, ownQuantity + 1)}><Plus size={16} aria-hidden="true" /> Add</button>
               </li>

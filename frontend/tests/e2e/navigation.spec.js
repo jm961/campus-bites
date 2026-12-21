@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openMobileMenu, signup } from './fixtures.js';
+import { expectPhotoToLoad, openMobileMenu, signup } from './fixtures.js';
 
 test('opens the profile dropdown without shifting the signed-in header or page', async ({ page, isMobile }) => {
   await page.goto('./#/signup');
@@ -88,7 +88,7 @@ test('navigates the public pages with a stable mobile drawer and complete footer
   const headerCart = banner.getByRole('link', { name: 'Cart', exact: true });
   await expect(heading).toHaveText(/Campus\s*Bites\./);
   await expect(page).toHaveTitle('Campus Bites | Campus Café');
-  await expectFirstPhotoToLoad(page);
+  await expectPhotoToLoad(main.locator('img[src$="/hero.webp"]'));
   await expectPageToFit(page);
 
   // WebKit on macOS uses Option-Tab to include links in keyboard navigation.
@@ -137,10 +137,10 @@ test('navigates the public pages with a stable mobile drawer and complete footer
     await expect(orderNow).toBeVisible();
   }
 
-  for (const [label, title] of [
-    ['About', 'About Campus Bites'],
-    ['Features', 'How ordering works'],
-    ['Contact', 'Contact & pickup'],
+  for (const [label, title, photo] of [
+    ['About', 'About Campus Bites', 'cafe-counter'],
+    ['Features', 'How ordering works', 'lunch-table'],
+    ['Contact', 'Contact & pickup', 'pickup-counter'],
   ]) {
     await openMobileMenu(page);
     await navigation.getByRole('link', { name: label, exact: true }).click();
@@ -148,6 +148,7 @@ test('navigates the public pages with a stable mobile drawer and complete footer
     await expect(page).toHaveTitle(`${label} | Campus Bites`);
     await expect(main).toBeFocused();
     if (isMobile) await expectClosedMobileMenu(banner);
+    await expectPhotoToLoad(main.locator(`img[src$="/${photo}.webp"]`));
     await expectPageToFit(page);
   }
 
@@ -158,7 +159,7 @@ test('navigates the public pages with a stable mobile drawer and complete footer
   await expect(heading).toHaveText('Order lunch');
   await expect(main).toBeFocused();
   if (isMobile) await expectClosedMobileMenu(banner);
-  await expectFirstPhotoToLoad(page);
+  await expectPhotoToLoad(main.getByRole('listitem').locator('img').first());
   await expectPageToFit(page);
 
   await headerCart.click();
@@ -230,11 +231,6 @@ test('navigates the public pages with a stable mobile drawer and complete footer
 async function expectClosedMobileMenu(banner) {
   await expect(banner.getByRole('button', { name: 'Open menu', exact: true })).toHaveAttribute('aria-expanded', 'false');
   await expect(banner.getByRole('navigation', { name: 'Main navigation' })).toBeHidden();
-}
-
-async function expectFirstPhotoToLoad(page) {
-  const photo = page.getByRole('main').locator('img').first();
-  await expect.poll(() => photo.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
 }
 
 async function expectPageToFit(page) {

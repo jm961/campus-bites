@@ -2,19 +2,23 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { apiRequest } from '../../lib/api.js'
 import { formatPrice } from '../../lib/format.js'
+import { selectMenuItems } from '../../lib/menu.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
+import MenuImage from '../ordering/MenuImage.jsx'
 import { useMenu } from '../ordering/useMenu.js'
 import AdminError from './AdminError.jsx'
 import MenuItemForm from './MenuItemForm.jsx'
+import MenuSearch from './MenuSearch.jsx'
 
-const itemAction = 'min-h-11 cursor-pointer rounded-[0.38rem] px-3 font-bold disabled:cursor-default disabled:opacity-50'
+const itemAction = 'min-h-11 min-w-11 cursor-pointer rounded-[0.38rem] px-2 text-sm font-bold disabled:cursor-default disabled:opacity-50'
 
 export default function AdminMenu() {
-  const { items, status, error, refresh } = useMenu()
+  const { items, categories, photos, status, error, refresh } = useMenu()
   const { retrySession } = useAuth()
   const navigate = useNavigate()
   const { state } = useLocation()
   const [creating, setCreating] = useState(false)
+  const [query, setQuery] = useState('')
   const [deleteId, setDeleteId] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState(null)
@@ -24,6 +28,7 @@ export default function AdminMenu() {
   const headingRef = useRef(null)
   const confirmRef = useRef(null)
   const allowChanges = status === 'ready' && !creating && !deleteId && !changingAvailability
+  const visibleItems = selectMenuItems(items, { category: 'All', query })
 
   useEffect(() => {
     if (deleteId) confirmRef.current?.focus()
@@ -33,6 +38,7 @@ export default function AdminMenu() {
     try {
       const { item } = await apiRequest('/api/admin/menu', { method: 'POST', body: input })
       setNotice(`${item.name} added.`)
+      setQuery('')
       closeEditor()
       refresh()
     } catch (saveError) {
@@ -105,7 +111,7 @@ export default function AdminMenu() {
         </div>
       </div>
       {creating && (
-        <MenuItemForm onSave={saveItem} onCancel={closeEditor} />
+        <MenuItemForm categories={categories} photos={photos} onSave={saveItem} onCancel={closeEditor} />
       )}
       {notice && <p className="text-muted" role="status">{notice}</p>}
       {status === 'loading' && <p className="text-muted" role="status">Loading menu…</p>}
@@ -117,19 +123,28 @@ export default function AdminMenu() {
       )}
       {status === 'ready' && !items.length && <p className="text-muted">The menu is empty.</p>}
       {items.length > 0 && (
+        <div className="grid min-w-0 gap-2">
+          <MenuSearch label="Search menu items" clearLabel="Clear menu search" query={query} onChange={setQuery} disabled={!allowChanges} />
+          {query && <p className="text-sm text-muted" role="status">
+            {visibleItems.length ? `${visibleItems.length} of ${items.length} menu items` : 'No matching menu items.'}
+          </p>}
+        </div>
+      )}
+      {visibleItems.length > 0 && (
         <ul className="list-none divide-y divide-rule rounded-xl border border-rule bg-[#fffdf7]" role="list">
-          {items.map((item) => (
-            <li key={item.id} className="grid gap-2 p-3 sm:p-4">
-              <div className="flex flex-wrap justify-between gap-2">
-                <h3 className="font-heading text-xl font-bold">{item.name}</h3>
-                <span className="font-bold tabular-nums">{formatPrice(item.priceCents)}</span>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          {visibleItems.map((item) => (
+            <li key={item.id} className="@container grid min-w-0 gap-2 p-3 sm:p-4">
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 @[29rem]:grid-cols-[auto_minmax(0,1fr)_auto]">
+                <MenuImage item={item} className="row-span-2 size-16 rounded-lg bg-paper object-cover @[29rem]:size-20" />
+                <div className="col-start-2 col-end-[-1] flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
+                  <h3 className="min-w-0 font-heading text-xl leading-tight font-bold [overflow-wrap:anywhere]">{item.name}</h3>
+                  <span className="font-bold tabular-nums">{formatPrice(item.priceCents)}</span>
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm text-muted">{item.category}</p>
                   {item.isAvailable === false && <span className="rounded-full bg-paper px-2 py-1 text-xs font-bold text-brand">Sold out</span>}
                 </div>
-                <div className="flex flex-wrap gap-1">
+                <div className="col-span-full flex flex-wrap justify-between gap-1 @[29rem]:col-start-3">
                   <button
                     className={`${itemAction} text-muted hover:text-brand`}
                     type="button"
@@ -156,7 +171,7 @@ export default function AdminMenu() {
               {availabilityError?.itemId === item.id && <AdminError error={availabilityError.problem} />}
               {deleteId === item.id && (
                 <div className="grid gap-2 rounded-[0.38rem] border border-rule bg-paper p-3">
-                  <p>Delete <strong>{item.name}</strong> from the menu?</p>
+                  <p className="[overflow-wrap:anywhere]">Delete <strong>{item.name}</strong> from the menu?</p>
                   <AdminError error={deleteError} />
                   <div className="flex flex-wrap items-center gap-2">
                     <button

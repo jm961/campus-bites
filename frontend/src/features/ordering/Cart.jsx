@@ -4,6 +4,7 @@ import { formatPrice } from '../../lib/format.js';
 import { MAX_QUANTITY } from '../../lib/cart.js';
 import { dishPath } from '../../lib/menu.js';
 import ModifierList from './ModifierList.jsx';
+import MenuImage from './MenuImage.jsx';
 
 const quantityButton = 'inline-grid min-h-[44px] w-[44px] cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-ink enabled:hover:bg-paper disabled:cursor-default disabled:opacity-[0.55]';
 
@@ -15,7 +16,8 @@ function CartLine({ item, onChange, submitting }) {
   const label = item.modifiers.length ? `${item.name} with ${item.modifiers.map(({ optionLabel }) => optionLabel).join(', ')}` : item.name;
 
   return (
-    <li className="grid gap-[0.4rem] py-[0.7rem]">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 py-4 sm:gap-x-4">
+      <MenuImage item={item} className="size-14 rounded-lg bg-[#eae2d1] object-cover min-[440px]:row-span-2 min-[440px]:size-20 sm:w-24" />
       <div className="flex justify-between gap-3 text-[0.93rem] font-[650] tabular-nums">
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <p>{item.name}</p>
@@ -23,7 +25,7 @@ function CartLine({ item, onChange, submitting }) {
         </div>
         <strong>{formatPrice(item.lineTotalCents)}</strong>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="col-span-full flex flex-wrap items-center gap-2 min-[440px]:col-span-1">
         <div className="flex items-center rounded-full border border-rule text-[0.85rem] font-bold tabular-nums">
           <button className={quantityButton} type="button" aria-label={`Decrease quantity of ${label}`} disabled={submitting}
             onClick={() => onChange(item.lineKey, -1)}>

@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { expect } from '@playwright/test';
+
 export const frontendOrigin = 'http://localhost:4175';
 export const apiOrigin = 'http://localhost:3001';
 
@@ -19,9 +22,12 @@ export async function openMobileMenu(page) {
   const toggle = page.getByRole('banner').getByRole('button', { name: 'Open menu', exact: true });
   if (await toggle.isVisible()) await toggle.click();
 }
-import { randomUUID } from 'node:crypto';
-import { expect } from '@playwright/test';
 
+export async function expectPhotoToLoad(photo) {
+  await expect(photo).toBeVisible();
+  await photo.scrollIntoViewIfNeeded();
+  await expect.poll(() => photo.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+}
 
 export async function signup(page, name) {
   await page.getByLabel('Name', { exact: true }).fill(name);

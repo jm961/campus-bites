@@ -1,18 +1,14 @@
 import { ArrowLeft, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { mealSteps } from '../data/menu.js';
+import Select from '../components/Select.jsx';
 import MenuImage from '../features/ordering/MenuImage.jsx';
 import { useOrderingFlow } from '../features/ordering/OrderingProvider.jsx';
 import { addMealToCart } from '../lib/cart.js';
 import { formatPrice } from '../lib/format.js';
 import { isAvailableDish } from '../lib/menu.js';
 import { requiresCustomization } from '../lib/modifiers.js';
-
-const mealSteps = [
-  { label: 'Main', category: 'Mains' },
-  { label: 'Side', category: 'Sides' },
-  { label: 'Drink', category: 'Drinks' },
-];
 
 export default function MealBuilder() {
   const { menu, cart, submitting, addMeal } = useOrderingFlow();
@@ -47,12 +43,12 @@ export default function MealBuilder() {
             <div className="grid min-w-0 gap-2 rounded-xl border border-rule bg-[#fffdf7] p-4" key={category}>
               <label className="grid gap-1.5 font-heading text-2xl font-bold">
                 {label}
-                <select value={item?.id ?? ''} required disabled={menu.status !== 'ready' || !options.length || submitting}
-                  className="min-h-11 w-full rounded-lg border border-rule bg-white px-3 font-sans text-sm font-normal disabled:opacity-65"
+                <Select value={item?.id ?? ''} required disabled={menu.status !== 'ready' || !options.length || submitting}
+                  className="bg-white font-sans text-base font-normal disabled:opacity-65"
                   onChange={(event) => setChoices({ ...choices, [category]: event.target.value })}>
                   <option value="">{!options.length && menu.status === 'ready' ? `No ${category.toLowerCase()} available` : `Choose a ${label.toLowerCase()}`}</option>
                   {options.map((dish) => <option value={dish.id} key={dish.id}>{dish.name} · {formatPrice(dish.priceCents)}</option>)}
-                </select>
+                </Select>
               </label>
               {item && <p className="text-sm text-muted">{item.description}</p>}
             </div>
@@ -60,7 +56,12 @@ export default function MealBuilder() {
         </div>
         <section className="rounded-xl border border-rule bg-paper p-4 sm:p-5" aria-labelledby="meal-summary">
           <h2 id="meal-summary" className="font-heading text-3xl font-bold">Your lunch</h2>
-          {!selected.length && <p className="my-4 text-sm text-muted">Your selections appear here.</p>}
+          {!selected.length && (
+            <div className="my-4">
+              <img className="mb-3 aspect-[2/1] w-full rounded-lg object-cover" src={`${import.meta.env.BASE_URL}images/lunch-table.webp`} width="1080" height="720" loading="lazy" alt="" />
+              <p className="text-sm text-muted">Your selections appear here.</p>
+            </div>
+          )}
           <ul className="my-3 grid gap-3" role="list">
             {selected.map((item) => (
               <li className="flex flex-wrap items-center gap-2.5 border-b border-rule pb-3 text-sm" key={item.id}>

@@ -187,8 +187,13 @@ test('sorts and searches the menu, opens dish details, and preserves filters on 
   const menu = page.getByRole('region', { name: 'Menu', exact: true });
   const search = menu.getByRole('searchbox', { name: 'Search menu' });
   const sorting = menu.getByRole('combobox', { name: 'Sort dishes' });
+  const prices = menu.getByRole('listitem').getByText(/^\$[\d,]+\.\d{2}$/);
+  await expect(menu.getByRole('link', { name: chickenWrap, exact: true })).toBeVisible();
+  const originalPrices = await prices.allTextContents();
+  expect(new Set(originalPrices).size).toBeGreaterThan(1);
+  const amount = (price) => Number(price.replace(/[$,]/g, ''));
   await sorting.selectOption({ label: 'Price: high to low' });
-  await expect(menu.getByRole('heading', { level: 3 }).first()).toHaveText('Campus Smash Burger');
+  await expect(prices).toHaveText(originalPrices.toSorted((a, b) => amount(b) - amount(a)));
 
   await search.pressSequentially('harissa chicken');
   await expect(search).toHaveValue('harissa chicken');
@@ -231,16 +236,37 @@ test('staff can create, edit, mark sold out, restore, and delete a dish', async 
   await add.getByLabel('Slug', { exact: true }).fill(slug);
   await add.getByLabel('Description', { exact: true }).fill('A temporary dish for browser verification.');
   await add.getByLabel('Price (USD)', { exact: true }).fill('5.25');
+  const photos = page.getByRole('group', { name: 'Photo', exact: true });
+  const searchPhotos = photos.getByRole('searchbox', { name: 'Search photos' });
+  const preview = photos.getByRole('figure', { name: 'Selected photo' }).locator('img');
+  const falafel = photos.getByRole('radio', { name: /falafel bowl/i });
+  const burger = photos.getByRole('radio', { name: /smash burger/i });
+  await expect(photos.getByRole('radio', { name: 'No photo' })).toBeChecked();
+  await searchPhotos.fill('falafel');
+  await expect(burger).toHaveCount(0);
+  await falafel.check();
+  await expect(preview).toHaveAttribute('src', /\/falafel-bowl\.webp$/);
+  await searchPhotos.fill('burger');
+  await expect(falafel).toHaveCount(0);
+  await expect(preview).toBeVisible();
   await add.getByRole('button', { name: 'Create menu item' }).click();
   await expect(menu.getByRole('status').filter({ hasText: `${name} added.` })).toBeVisible();
+  await menu.getByRole('searchbox', { name: 'Search menu items' }).fill(suffix);
+  await expect(menu.getByRole('heading', { level: 3 })).toHaveText([name]);
+  await expect(menu.getByRole('listitem').locator('img')).toHaveAttribute('src', /\/falafel-bowl\.webp$/);
 
   const catalog = await context.newPage();
   await catalog.goto('./#/order');
   const addedItem = catalog.getByRole('listitem').filter({ has: catalog.getByRole('heading', { name, exact: true }) });
   await expect(addedItem).toContainText('$5.25');
+  await expect(addedItem.locator('img')).toHaveAttribute('src', /\/falafel-bowl\.webp$/);
 
   await menu.getByRole('button', { name: `Edit ${name}`, exact: true }).click();
   const edit = page.getByRole('form', { name: 'Edit menu item' });
+  await expect(falafel).toBeChecked();
+  await searchPhotos.fill('burger');
+  await burger.check();
+  await expect(preview).toHaveAttribute('src', /\/smash-burger\.webp$/);
   await edit.getByLabel('Name', { exact: true }).fill(updatedName);
   await edit.getByLabel('Price (USD)', { exact: true }).fill('6.50');
   await edit.getByRole('button', { name: 'Save changes' }).click();
@@ -248,6 +274,7 @@ test('staff can create, edit, mark sold out, restore, and delete a dish', async 
   await catalog.reload();
   const editedItem = catalog.getByRole('listitem').filter({ has: catalog.getByRole('heading', { name: updatedName, exact: true }) });
   await expect(editedItem).toContainText('$6.50');
+  await expect(editedItem.locator('img')).toHaveAttribute('src', /\/smash-burger\.webp$/);
 
   await editedItem.getByRole('button', { name: `Add ${updatedName}`, exact: true }).click();
   await menu.getByRole('button', { name: `Mark ${updatedName} sold out`, exact: true }).click();

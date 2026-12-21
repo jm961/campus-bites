@@ -1,14 +1,13 @@
-import { ArrowUpRight, Plus, Search } from 'lucide-react';
+import { ArrowUpRight, LayoutGrid, Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
-import { MENU_CATEGORIES } from '../../data/menu.js';
+import Select from '../../components/Select.jsx';
 import { MAX_QUANTITY } from '../../lib/cart.js';
 import { formatPrice } from '../../lib/format.js';
-import { dishPath, isAvailableDish, menuSortOptions, selectMenuItems } from '../../lib/menu.js';
+import { categoryCover, dishPath, isAvailableDish, menuSortOptions, selectMenuItems } from '../../lib/menu.js';
 import { requiresCustomization } from '../../lib/modifiers.js';
 import MenuImage from './MenuImage.jsx';
 
-const categories = ['All', ...MENU_CATEGORIES];
 const menuButton = 'inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-full border bg-transparent px-[0.8rem] py-[0.35rem] text-[0.88rem] font-bold transition-colors duration-[160ms] ease-[ease] motion-reduce:transition-none';
 
 const photoClasses = 'aspect-[4/5] h-auto w-full rounded-[0.55rem] bg-[#eae2d1] object-cover min-[541px]:aspect-[4/3]';
@@ -19,7 +18,9 @@ function MenuItem({ item, quantity, onChangeQuantity, prioritizeImage, submittin
 
   return (
     <li className="grid min-w-0 grid-cols-[minmax(5rem,34%)_minmax(0,1fr)] items-start gap-3 border-b border-rule pb-[0.85rem] min-[541px]:flex min-[541px]:flex-col min-[541px]:items-stretch">
-      <MenuImage item={item} className={photoClasses} prioritizeImage={prioritizeImage} />
+      <Link to={dishPath(item.id)} state={detailState} aria-label={`View ${item.name}`} className="group block overflow-hidden rounded-[0.55rem]">
+        <MenuImage item={item} className={`${photoClasses} motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-[1.035]`} prioritizeImage={prioritizeImage} />
+      </Link>
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-[0.55rem]">
         <div>
           <h3 className="font-heading text-[clamp(1.5rem,2.55vw,2.12rem)] leading-[1.03] font-bold">
@@ -66,7 +67,7 @@ export function MenuGrid({ items, cart, submitting, onChangeQuantity, itemAction
           item={item}
           quantity={Object.hasOwn(cart, item.id) ? cart[item.id] : 0}
           onChangeQuantity={onChangeQuantity}
-          prioritizeImage={index < 2}
+          prioritizeImage={index < 3}
           submitting={submitting}
           actions={itemActions?.(item)}
           detailState={detailState}
@@ -76,13 +77,35 @@ export function MenuGrid({ items, cart, submitting, onChangeQuantity, itemAction
   );
 }
 
+function CategoryFilters({ menu, selected, onSelect }) {
+  const thumbnail = 'size-10 shrink-0 rounded-full bg-[#eae2d1] object-cover sm:size-12';
+  return (
+    <div className="mb-4 flex justify-between gap-1 border-y border-rule sm:gap-3 lg:gap-6" role="group" aria-label="Filter menu by category">
+      {['All', ...menu.categories].map((category) => (
+        <button
+          key={category}
+          className="flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 border-b-[3px] border-transparent py-2 text-[clamp(0.72rem,3.1vw,0.94rem)] font-bold hover:text-brand aria-pressed:border-brand aria-pressed:text-brand md:flex-row md:gap-2 md:py-3 md:text-base lg:gap-3 lg:text-lg"
+          type="button"
+          aria-pressed={selected === category}
+          onClick={() => onSelect(category)}
+        >
+          {category === 'All'
+            ? <span className={`${thumbnail} grid place-items-center`}><LayoutGrid size={21} aria-hidden="true" /></span>
+            : <MenuImage item={categoryCover(menu.items, category)} className={thumbnail} />}
+          {category}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Menu({ menu, cart, submitting, onChangeQuantity, itemActions }) {
   const [urlFilters, setUrlFilters] = useSearchParams();
   const navigationType = useNavigationType();
   const [filters, setFilters] = useState(urlFilters);
   const searchCategory = filters.get('category');
   const searchSort = filters.get('sort');
-  const category = categories.includes(searchCategory) ? searchCategory : 'All';
+  const category = menu.categories.includes(searchCategory) ? searchCategory : 'All';
   const query = (filters.get('q') ?? '').slice(0, 80);
   const sort = Object.hasOwn(menuSortOptions, searchSort) ? searchSort : 'menu';
   const availableOnly = filters.get('available') === '1';
@@ -109,56 +132,39 @@ export default function Menu({ menu, cart, submitting, onChangeQuantity, itemAct
 
   return (
     <section aria-labelledby="menu-heading">
-      <h2 id="menu-heading" className="mb-4 font-heading text-[clamp(2.1rem,4.5vw,3.25rem)] leading-none font-[750]">Menu</h2>
-      <div className="mb-5 grid gap-4 rounded-xl border border-rule bg-[#fffdf7] p-[clamp(0.85rem,2.6vw,1.5rem)]">
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(11rem,1fr)]">
-          <label className="grid gap-1.5 text-sm font-bold">
-            Search menu
-            <span className="relative block">
-              <Search size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden="true" />
-              <input type="search" className="min-h-11 w-full rounded-md border border-rule bg-paper py-2 pr-3 pl-10 font-normal text-ink"
-                value={query} maxLength={80} onChange={(event) => updateFilter('q', event.target.value)} placeholder="Chicken wrap, fries, lemonade…" />
-            </span>
-          </label>
-          <label className="grid gap-1.5 text-sm font-bold">
-            Sort dishes
-            <select className="min-h-11 w-full rounded-md border border-rule bg-paper px-3 py-2 font-normal text-ink" value={sort}
-              onChange={(event) => updateFilter('sort', event.target.value, 'menu')}>
-              {Object.entries(menuSortOptions).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-            </select>
-          </label>
-        </div>
-        <div className="flex flex-wrap gap-[0.4rem]" role="group" aria-label="Filter menu by category">
-          {categories.map((filter) => (
-            <button
-              key={filter}
-              className={`${menuButton} border-rule text-ink hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-[#fffdf7]`}
-              type="button"
-              aria-pressed={category === filter}
-              onClick={() => updateFilter('category', filter, 'All')}
-            >
-              {filter}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 border-t border-rule pt-2">
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold">
-            <input className="size-4 accent-brand" type="checkbox" checked={availableOnly}
-              onChange={(event) => updateFilter('available', event.target.checked ? '1' : '')} /> Available only
-          </label>
-          {hasFilters && <button className="text-link min-h-11 text-sm" type="button" onClick={() => applyFilters(new URLSearchParams())}>Clear filters</button>}
-        </div>
+      <h2 id="menu-heading" className="sr-only">Menu</h2>
+      <CategoryFilters menu={menu} selected={category} onSelect={(value) => updateFilter('category', value, 'All')} />
+      <div className="grid grid-cols-2 items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:gap-x-5">
+        <label className="relative col-span-full sm:col-span-1">
+          <span className="sr-only">Search menu</span>
+          <Search size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden="true" />
+          <input type="search" className="min-h-11 w-full rounded-lg border border-rule bg-[#fffdf7] py-2 pr-3 pl-10"
+            value={query} maxLength={80} onChange={(event) => updateFilter('q', event.target.value)} placeholder="Search the menu…" />
+        </label>
+        <label className="min-w-0">
+          <span className="sr-only">Sort dishes</span>
+          <Select className="bg-[#fffdf7] text-sm font-bold text-ink"
+            value={sort} onChange={(event) => updateFilter('sort', event.target.value, 'menu')}>
+            {Object.entries(menuSortOptions).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+          </Select>
+        </label>
+        <label className="inline-flex min-h-11 cursor-pointer items-center justify-end gap-2 text-sm font-bold">
+          <input className="size-4 accent-brand" type="checkbox" checked={availableOnly}
+            onChange={(event) => updateFilter('available', event.target.checked ? '1' : '')} /> Available only
+        </label>
       </div>
-
-      {menu.status === 'loading' && !menu.items.length && <p className="mb-4 text-muted" role="status">Loading menu…</p>}
-      {menu.error && <div className="mb-4 flex flex-wrap items-center gap-3" role="alert">
-        <p>{menu.error}</p><button className="text-link" type="button" onClick={menu.refresh}>Retry menu</button>
-      </div>}
-      {menu.status === 'ready' && (
-        <p className="mb-4 text-sm text-muted" role="status">
-          {visibleMenu.length ? `${visibleMenu.length} ${visibleMenu.length === 1 ? 'dish' : 'dishes'}` : 'No dishes match these filters.'}
-        </p>
-      )}
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 text-sm">
+        {menu.status === 'loading' && !menu.items.length && <p className="text-muted" role="status">Loading menu…</p>}
+        {menu.error && <div className="flex flex-wrap items-center gap-3" role="alert">
+          <p>{menu.error}</p><button className="text-link" type="button" onClick={menu.refresh}>Retry menu</button>
+        </div>}
+        {menu.status === 'ready' && (
+          <p className="text-muted" role="status">
+            {visibleMenu.length ? `${visibleMenu.length} ${visibleMenu.length === 1 ? 'dish' : 'dishes'}` : 'No dishes match these filters.'}
+          </p>
+        )}
+        {hasFilters && <button className="text-link min-h-11" type="button" onClick={() => applyFilters(new URLSearchParams())}>Clear filters</button>}
+      </div>
       <MenuGrid
         items={visibleMenu}
         cart={cart}

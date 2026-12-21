@@ -1,7 +1,9 @@
 import { ArrowLeft, ArrowRight, ShoppingBag } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { mealSteps } from '../data/menu.js';
 import { useAuth } from '../features/auth/AuthProvider.jsx';
+import MenuImage from '../features/ordering/MenuImage.jsx';
 import ModifierList from '../features/ordering/ModifierList.jsx';
 import { useOrderingFlow } from '../features/ordering/OrderingProvider.jsx';
 import PickupOptions from '../features/ordering/PickupOptions.jsx';
@@ -12,8 +14,8 @@ import { formatPrice } from '../lib/format.js';
 
 function isMealCombo(items) {
   const categories = new Set(items.map(({ category }) => category));
-  return items.length === 3 && items.every(({ modifiers, quantity }) => quantity === 1 && !modifiers.length)
-    && ['Mains', 'Sides', 'Drinks'].every((category) => categories.has(category));
+  return items.length === mealSteps.length && items.every(({ modifiers, quantity }) => quantity === 1 && !modifiers.length)
+    && mealSteps.every(({ category }) => categories.has(category));
 }
 
 const paymentChoice = 'flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-rule px-3 py-2 has-checked:border-brand has-checked:bg-paper has-disabled:text-muted';
@@ -126,7 +128,8 @@ export default function Checkout() {
             {menu.error && <p className="mt-4 text-sm text-brand" role="alert">{menu.error} <button type="button" className="text-link" onClick={menu.refresh}>Retry menu</button></p>}
             <ul className="my-4 grid gap-3" role="list">
               {summary.items.map((item) => (
-                <li key={item.lineKey} className="flex justify-between gap-2 border-b border-rule pb-3 text-sm tabular-nums">
+                <li key={item.lineKey} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-rule pb-3 text-sm tabular-nums">
+                  <MenuImage item={item} className="size-12 rounded-md bg-[#eae2d1] object-cover" />
                   <div className="min-w-0 [overflow-wrap:anywhere]"><p>{item.quantity}× {item.name}</p><ModifierList modifiers={item.modifiers} /></div>
                   <strong>{formatPrice(item.lineTotalCents)}</strong>
                 </li>

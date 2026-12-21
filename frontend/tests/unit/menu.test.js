@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getCartSummary } from '../../src/lib/cart.js';
-import { selectMenuItems } from '../../src/lib/menu.js';
+import { categoryCover, createSearchMatcher, selectMenuItems } from '../../src/lib/menu.js';
 import { planReorder } from '../../src/lib/reorder.js';
 
 const menu = [
@@ -10,6 +10,24 @@ const menu = [
   { id: 'falafel-bowl', name: 'Falafel Bowl', description: 'Chickpeas and tahini', category: 'Mains', priceCents: 850, isAvailable: true },
 ];
 const defaults = { query: '', category: 'All', sort: 'menu', availableOnly: false };
+
+test('category covers skip unavailable dishes, missing photos and other categories', () => {
+  const drink = { category: 'Drinks', imageKey: 'iced-latte' };
+  const others = [
+    { category: 'Drinks', imageKey: 'berry-smoothie', isAvailable: false },
+    { category: 'Drinks', imageKey: null },
+    { category: 'Desserts', imageKey: 'chocolate-cookie' },
+  ];
+  assert.equal(categoryCover([drink, ...others], 'Drinks'), drink);
+  assert.equal(categoryCover(others, 'Drinks'), undefined);
+});
+
+test('photo and menu searches match all words regardless of order, accents or spacing', () => {
+  const matches = createSearchMatcher('  latte   CAFE ');
+  assert.equal(matches('Café Iced Latte'), true);
+  assert.equal(matches('Iced Latte'), false);
+  assert.equal(createSearchMatcher('  ')('Pistachio Knefeh'), true);
+});
 
 test('search uses dish details, ignores case and apostrophes, and combines with category', () => {
   assert.deepEqual(selectMenuItems(menu, { ...defaults, query: 'ZAATAR potatoes' }), [menu[0]]);

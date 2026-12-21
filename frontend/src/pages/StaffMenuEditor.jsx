@@ -12,7 +12,7 @@ import { isItemId } from '../lib/cart.js';
 import { nutritionUpdate } from '../lib/nutrition.js';
 import PageUnavailable from './PageUnavailable.jsx';
 
-function ItemEditor({ item }) {
+function ItemEditor({ item, categories, photos }) {
   const [recipe, setRecipe] = useState(null);
   const [groups, setGroups] = useState(item.modifierGroups ?? []);
   const navigate = useNavigate();
@@ -35,7 +35,8 @@ function ItemEditor({ item }) {
   }
 
   return (
-    <MenuItemForm item={item} labelledBy="staff-editor-heading" onSave={save} onCancel={() => navigate('/admin')}>
+    <MenuItemForm item={item} categories={categories} photos={photos} labelledBy="staff-editor-heading"
+      onSave={save} onCancel={() => navigate('/admin')}>
       <NutritionEditor original={item.nutrition} draft={recipe} onChange={setRecipe} />
       <ModifierGroupsEditor groups={groups} onChange={setGroups} />
     </MenuItemForm>
@@ -53,7 +54,7 @@ export default function StaffMenuEditor() {
       <div className="mx-auto max-w-3xl">
         <Link className="text-link mb-4 min-h-11" to="/admin"><ArrowLeft size={17} aria-hidden="true" /> Back to staff</Link>
         <h1 className="page-title" id="staff-editor-heading">Edit menu item</h1>
-        {item && <ItemEditor key={item.id} item={item} />}
+        {item && <ItemEditor key={item.id} item={item} categories={catalog.categories} photos={catalog.photos} />}
         {!item && catalog.error && <p className="text-sm text-brand" role="alert">{catalog.error} <button type="button" className="text-link" onClick={catalog.refresh}>Retry menu</button></p>}
         {!item && catalog.status === 'loading' && <p className="text-muted" role="status">Loading menu item…</p>}
       </div>

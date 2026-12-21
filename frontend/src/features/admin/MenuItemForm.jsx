@@ -1,17 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { MENU_CATEGORIES } from '../../data/menu.js'
+import Select from '../../components/Select.jsx'
 import AdminError from './AdminError.jsx'
+import PhotoPicker from './PhotoPicker.jsx'
 
-const bundledPhotos = [
-  { value: 'chicken-wrap', label: 'Chicken wrap' },
-  { value: 'falafel-bowl', label: 'Falafel bowl' },
-  { value: 'smash-burger', label: 'Smash burger' },
-  { value: 'zaatar-fries', label: 'Za’atar fries' },
-  { value: 'mint-lemonade', label: 'Mint lemonade' },
-]
-
-const field = 'grid gap-1.5 font-bold'
-const input = 'min-h-11 w-full rounded-[0.38rem] border border-rule bg-[#fffdf7] px-3 py-2 font-normal text-ink'
+const field = 'grid min-w-0 gap-1.5 font-bold'
+const input = 'min-h-11 w-full min-w-0 rounded-[0.38rem] border border-rule bg-[#fffdf7] px-3 py-2 font-normal text-ink'
 
 function readMenuItem(form, editing) {
   const fields = new FormData(form)
@@ -27,7 +20,7 @@ function readMenuItem(form, editing) {
   }
 }
 
-export default function MenuItemForm({ item, onSave, onCancel, labelledBy, children }) {
+export default function MenuItemForm({ item, categories, photos, onSave, onCancel, labelledBy, children }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const headingRef = useRef(null)
@@ -54,7 +47,7 @@ export default function MenuItemForm({ item, onSave, onCancel, labelledBy, child
 
   return (
     <form
-      className="grid gap-4 rounded-xl border border-rule bg-[#fffdf7] p-4 sm:p-5"
+      className="grid min-w-0 gap-4 rounded-xl border border-rule bg-[#fffdf7] p-4 sm:p-5"
       aria-labelledby={labelledBy ?? 'menu-form-title'}
       aria-busy={saving}
       onSubmit={submit}
@@ -86,12 +79,12 @@ export default function MenuItemForm({ item, onSave, onCancel, labelledBy, child
         Description
         <textarea className={input} name="description" rows={3} defaultValue={item?.description ?? ''} maxLength={500} required />
       </label>
-      <div className="grid gap-4 min-[560px]:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-4">
         <label className={field}>
           Category
-          <select className={input} name="category" defaultValue={item?.category ?? MENU_CATEGORIES[0]}>
-            {MENU_CATEGORIES.map((category) => <option key={category}>{category}</option>)}
-          </select>
+          <Select className="bg-[#fffdf7] font-normal" name="category" defaultValue={item?.category ?? categories[0]} required>
+            {categories.map((category) => <option key={category}>{category}</option>)}
+          </Select>
         </label>
         <label className={field}>
           Price (USD)
@@ -108,17 +101,11 @@ export default function MenuItemForm({ item, onSave, onCancel, labelledBy, child
           />
         </label>
         <label className={field}>
-          Photo
-          <select className={input} name="imageKey" defaultValue={item?.imageKey ?? ''}>
-            <option value="">No photo</option>
-            {bundledPhotos.map(({ value, label }) => <option value={value} key={value}>{label}</option>)}
-          </select>
-        </label>
-        <label className={field}>
           Featured position
           <input className={input} name="featuredOrder" type="number" min="1" max="100" step="1" defaultValue={item?.featuredOrder ?? ''} />
         </label>
       </div>
+      <PhotoPicker photos={photos} initialKey={item?.imageKey} disabled={saving} />
       {children && <fieldset className="grid min-w-0 gap-4" disabled={saving}>{children}</fieldset>}
       <AdminError error={error} />
       <div className="flex flex-wrap items-center gap-3">
